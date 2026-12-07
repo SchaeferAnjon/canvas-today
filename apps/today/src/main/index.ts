@@ -102,6 +102,8 @@ let vault: TaskVault | null = null
 /** 设置 › 软件家族（和画布笔记同一份 main/family.ts）：whenReady 里建好 */
 let family: ReturnType<typeof registerFamily> | null = null
 let committer: Committer | null = null
+/** 打开库时要说的那句（修回了同步前），窗口载完再说 */
+let startSay: string | null = null
 let reminders: Reminders | null = null
 /** MeetCaption 联动（main/mc.ts）：上课前问开字幕、今日页那节课、待办来自哪节课 */
 let mc: McLink | null = null
@@ -160,7 +162,7 @@ function broadcast(channel: string, ...args: unknown[]) {
 
 function winColor(): string {
   const look = lookOf(settings.read())
-  return skinOf(activeSkin({ ...look, homeStyle: 'a', homeWinBg: false, winBgFile: null }, nativeTheme.shouldUseDarkColors), userSkins()).win
+  return skinOf(activeSkin(look, nativeTheme.shouldUseDarkColors), userSkins()).win
 }
 
 /** 外观变了：窗口底色、红绿灯、所有窗口都换上 */
@@ -231,6 +233,17 @@ async function openVault(dir: string): Promise<void> {
   if (!(await git.isRepo(root))) await git.init(root)
   const u = userInfo().username
   await git.ensureIdentity(root, { name: u, email: `${u}@${hostname().replace(/\.local$/, '')}.local` })
+  // 画布笔记的同步上次停在半路（退出、断电、被杀时正在 rebase）：先修回同步前（和画布笔记同一套，@cn/git recover），
+  // 卡住期间画布今日改的都留下；修不好、别人正在同步时照常打开，提交会等到库回到分支上
+  await git.recover(root).then(
+    (r) => {
+      if (r?.kind !== 'recovered') return
+      console.log('同步停在半路，修回同步前', r)
+      startSay = tr(lang(), 'syncFixed', r.restored.length)
+      broadcast('ct:say', startSay)
+    },
+    (e) => console.error('同步停在半路，没修好', e),
+  )
   await committer?.flush()
   reminders?.stop()
   vault?.close()
@@ -340,6 +353,12 @@ function createWindow() {
   })
   watchWindow(crashLog, win)
   load(win, 'index')
+  // 打开库时修回了同步前：窗口那时还没有，载完再说一次
+  if (startSay) {
+    const text = startSay
+    startSay = null
+    win.webContents.once('did-finish-load', () => setTimeout(() => win?.webContents.send('ct:say', text), 300))
+  }
 }
 
 /** 打开主窗口（菜单栏小窗、通知、链接点过来）；sel 是要选中的那一条 */

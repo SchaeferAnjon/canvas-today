@@ -83,7 +83,7 @@ function applyLook() {
   const look: TodayAppearance = s.look
   // 导入的 VS Code 主题（和画布笔记同一份）：样式放进一个 <style>，自带的十套在 themes.css 里
   installThemeCss(s.themes.map(themeCss).join('\n'))
-  const skin = skinOf(activeSkin({ ...look, homeStyle: 'a', homeWinBg: false, winBgFile: null }, data.dark), s.themes.map(themeInfo))
+  const skin = skinOf(activeSkin(look, data.dark), s.themes.map(themeInfo))
   const r = document.documentElement
   r.dataset.skin = skin.id
   r.dataset.tone = skin.tone

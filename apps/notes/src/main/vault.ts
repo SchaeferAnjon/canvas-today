@@ -253,7 +253,10 @@ export class Vault {
       if (away?.busy) continue
       // 撞名加了「 2」：开头的「# 名字」跟着写成新名字，标题和文件名对得上（第一行标题跟文件名走，title-follow.ts）。
       // 每次都从传进来的原文算：改写过一次再拿去比，第 3 篇起就认不出开头，标题停在「未命名 2」
-      const body = n > 1 && text.startsWith(`# ${name}\n`) ? `# ${title}\n` + text.slice(name.length + 3) : text
+      // 开头有属性（剪藏新建的那篇：来源、配对）：标题是属性下面那一行
+      const fm = /^---\n[\s\S]*?\n---\n/.exec(text)?.[0] ?? ''
+      const rest = text.slice(fm.length)
+      const body = n > 1 && rest.startsWith(`# ${name}\n`) ? `${fm}# ${title}\n` + rest.slice(name.length + 3) : text
       try {
         await atomicWrite(target, encodeNote(body, DEFAULT_META), { exclusive: true })
         const rel = this.rel(target)
@@ -415,12 +418,12 @@ export class Vault {
     return this.create(INBOX, first, `---\ncreated: ${localStamp(now)}\n${src}---\n${body}\n`)
   }
 
-  /** 网页剪的一段进收件箱（folder：这个网站选了文件夹时进它，写法一样）：引文加来源，来源网址写进 frontmatter */
-  async clip(text: string, url: string, title: string, now = new Date(), folder: string = INBOX): Promise<string> {
+  /** 网页右键链接「剪进收件箱」：引文加来源，来源网址写进 frontmatter */
+  async clip(text: string, url: string, title: string, now = new Date()): Promise<string> {
     const body = text.trim()
     if (!body) throw new Error('没有选中文字')
     const first = body.split('\n')[0]!.slice(0, 24)
-    return this.create(folder, first, `---\ncreated: ${localStamp(now)}\nsource: ${url}\n---\n${clipMarkdown(body, title, url)}\n`)
+    return this.create(INBOX, first, `---\ncreated: ${localStamp(now)}\nsource: ${url}\n---\n${clipMarkdown(body, title, url)}\n`)
   }
 
   /**
@@ -647,10 +650,34 @@ export class Vault {
    * onRenamed：开着的笔记在外面改了名（访达、同步盘）：旧文件没了、几秒内出现内容一样的新文件，算同一篇改了名，
    * 不当成「删了一篇、又多了一篇」（那样编辑器接着存会把旧名字的文件建回来，库里变两份）
    */
+  /** 导入这类一次写几千个文件的正在写的那些（quietWrites）：监听不一个个报 */
+  private quiet = new Set<string>()
+
+  /**
+   * 一次写几千个文件（导入旧笔记）时用：add 过的文件监听不再一个个报「文件变了」、不一篇篇去读（以前导入 6000 个文件，
+   * 界面每收到一次就把整个库、git 状态全重算一遍，几百份一起跑，窗口卡死）。写的那一方写完自己报一次。
+   * end() 以后再过 3 秒才放开（文件系统的事件会晚到）；新写的笔记下次列库（list）时按修改时间认出来、读进搜索缓存
+   */
+  quietWrites(): { add(rel: string): void; end(): void } {
+    const mine = new Set<string>()
+    return {
+      add: (rel) => {
+        mine.add(rel)
+        this.quiet.add(rel)
+      },
+      end: () => {
+        setTimeout(() => {
+          for (const r of mine) this.quiet.delete(r)
+        }, 3000)
+      },
+    }
+  }
+
   watch(onNoteChanged: (rel: string, text: string) => void, onFilesChanged: () => void, onRenamed: (from: string, to: string) => void = () => {}): void {
     this.watcher = watch(this.root, { recursive: true }, (_event, filename) => {
       if (!filename) return
       const rel = filename.split(sep).join('/')
+      if (this.quiet.has(rel)) return
       if (rel.split('/').some((part) => SKIP_DIRS.has(part))) return
       // 原子写的临时文件（自己的、画布今日的）：保存那一下才有，不是笔记，不报
       if (isTempPath(rel)) return

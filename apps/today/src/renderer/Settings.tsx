@@ -306,7 +306,7 @@ function LookPage() {
     ...SKINS.map((k) => ({ id: k.id, tab: k.tab, tone: k.tone, name: name(k.id), note: lang === 'zh' ? k.note : SKIN_NOTE_EN[k.id] })),
     ...user.map((th) => ({ id: th.id, tab: th.tab, tone: th.tone, name: th.name, note: t('sImportedFrom', th.source), imported: true })),
   ]
-  const active = skinOf(activeSkin({ ...look, homeStyle: 'a', homeWinBg: false, winBgFile: null }, dark), all)
+  const active = skinOf(activeSkin(look, dark), all)
   const frameName = (f: 'a' | 'b') => (f === 'a' ? t('frameA') : t('frameB'))
   const bgName = (b: string) => (b === 'cave' ? t('bgCave') : b === 'none' ? t('bgNone') : b === 'wall' ? t('bgWall') : t('bgAurora'))
   const now = own.followSystem ? (dark ? own.night : own.day) : own.skin

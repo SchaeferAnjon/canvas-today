@@ -23,10 +23,16 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/agent/web.ts`
 - `apps/notes/src/main/attach-usage.ts`
 - `apps/notes/src/main/attachments.ts`
+- `apps/notes/src/main/bulk.ts`
 - `apps/notes/src/main/commands.ts`
 - `apps/notes/src/main/crash-log.ts`
 - `apps/notes/src/main/crash-watch.ts`
 - `apps/notes/src/main/diff.ts`
+- `apps/notes/src/main/dream-judge.ts`
+- `apps/notes/src/main/dream-ledger.ts`
+- `apps/notes/src/main/dream-links.ts`
+- `apps/notes/src/main/dream-wiki.ts`
+- `apps/notes/src/main/duplicates.ts`
 - `apps/notes/src/main/family.ts`
 - `apps/notes/src/main/files.ts`
 - `apps/notes/src/main/folder-ops.ts`
@@ -39,6 +45,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/reading/chats.ts`
 - `apps/notes/src/main/related.ts`
 - `apps/notes/src/main/search/chunks.ts`
+- `apps/notes/src/main/shared-run.ts`
 - `apps/notes/src/main/test-mode.ts`
 - `apps/notes/src/main/themes.ts`
 - `apps/notes/src/main/updater.ts`
@@ -54,11 +61,13 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/web/extensions.ts`
 - `apps/notes/src/main/web/favicon-source.ts`
 - `apps/notes/src/main/web/favicon-tone.ts`
+- `apps/notes/src/main/web/identity.ts`
 - `apps/notes/src/main/web/index.ts`
 - `apps/notes/src/main/web/library.ts`
 - `apps/notes/src/main/web/media-hold.ts`
 - `apps/notes/src/main/web/page-clip.ts`
 - `apps/notes/src/main/web/save-image.ts`
+- `apps/notes/src/main/wiki-find.ts`
 - `apps/notes/src/preload/crash.ts`
 - `apps/notes/src/preload/family.ts`
 - `apps/notes/src/renderer/assets/covers/aurora.jpg`
@@ -168,6 +177,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/read-anchor.ts`
 - `apps/notes/src/shared/reading.ts`
 - `apps/notes/src/shared/replies.ts`
+- `apps/notes/src/shared/right-bar.ts`
 - `apps/notes/src/shared/search.ts`
 - `apps/notes/src/shared/sel-bar.ts`
 - `apps/notes/src/shared/sidebar.ts`
@@ -175,8 +185,8 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/vault-roles.ts`
 - `apps/notes/src/shared/vscode-theme.ts`
 - `apps/notes/src/shared/web-api.ts`
-- `apps/notes/src/shared/web-img.ts`
 - `apps/notes/src/shared/web-link.ts`
 - `apps/notes/src/shared/web-pages.ts`
 - `apps/notes/src/shared/when-ai.ts`
 - `apps/notes/src/shared/when.ts`
+- `apps/notes/src/shared/wiki-judge.ts`

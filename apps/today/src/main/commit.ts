@@ -5,6 +5,9 @@
  */
 import * as git from '@cn/git'
 
+/** 画布笔记正在同步（rebase 那一会儿）：过这么久再试 */
+const BUSY_RETRY_MS = Number(process.env.CT_BUSY_RETRY_MS) || 5_000
+
 export class Committer {
   private paths = new Set<string>()
   private says: string[] = []
@@ -57,7 +60,18 @@ export class Committer {
       .then(() => git.commitPaths(this.root, paths, msg))
       .then(
         (h) => this.onDone(h),
-        (e: Error) => this.onError(e),
+        (e: Error) => {
+          // 库停在同步的半路上（画布笔记正在 rebase、HEAD 分离）：这几篇先不提交、留着，下次一起提交；正在同步的过一会儿再试
+          if (e instanceof git.GitBusyError) {
+            paths.forEach((p) => this.paths.add(p))
+            this.says.unshift(...says)
+            if (e.why === 'syncing') {
+              if (!this.timer) this.timer = setTimeout(() => void this.flush(), BUSY_RETRY_MS)
+              return
+            }
+          }
+          this.onError(e)
+        },
       )
     return this.running
   }
