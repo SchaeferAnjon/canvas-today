@@ -67,7 +67,7 @@ for (const skin of ['petrol', 'mint'] as const) {
       await page.locator('.cal-seg button', { hasText: '月' }).click()
       const cell = page.locator('.cal-mcell[data-drop="mday:2026-11-27"]')
       await expect(cell.locator('.cal-chip')).toHaveCount(3)
-      const more = cell.getByRole('button', { name: '还有2条' })
+      const more = cell.getByRole('button', { name: '还有 2 条' })
       await expect(more).toBeVisible()
       // 3) 待办小条左边一道强调色
       expect(await cell.locator('.cal-chip').first().evaluate((e) => getComputedStyle(e).boxShadow)).toMatch(/2px 0px 0px 0px inset/)

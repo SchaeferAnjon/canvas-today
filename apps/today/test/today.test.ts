@@ -49,10 +49,10 @@ describe('界面上的字：中文、英文两张表', () => {
     expect(Object.keys(TABLES.en).sort()).toEqual(Object.keys(TABLES.zh).sort())
     for (const k of Object.keys(TABLES.zh) as (keyof typeof TABLES.zh)[]) expect(typeof TABLES.en[k], k).toBe(typeof TABLES.zh[k])
   })
-  it('中文里中文和数字之间不手打空格（系统通知那几句除外）', () => {
-    expect(tr('zh', 'lineN', 11)).toBe('第11行')
-    expect(tr('zh', 'todayN', 5)).toBe('今天5条')
-    expect(tr('zh', 'uncommitted', 3)).toBe('3处没提交')
+  it('中文里中文和数字之间手打一个空格（2026-12-09 家族界面文字，同画布笔记）', () => {
+    expect(tr('zh', 'lineN', 11)).toBe('第 11 行')
+    expect(tr('zh', 'todayN', 5)).toBe('今天 5 条')
+    expect(tr('zh', 'uncommitted', 3)).toBe('3 处未提交')
   })
   it('界面里用到的键都在表里（扫 renderer 的 t(…)）', () => {
     const dir = join(__dirname, '../src/renderer')

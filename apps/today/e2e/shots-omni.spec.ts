@@ -78,7 +78,7 @@ async function shot(name: string, skin: 'mint' | 'petrol', o: { off?: boolean; e
         out[sel] = [x, y, X - x, Y - y].map((v) => Math.round(v * 2))
       }
       return out
-    }, ['.ai-omni', '.aim-can', '.aim-see', '[data-testid="ai-step"]', '[data-part="这一轮的改动"]', '.aim-a .txt'])
+    }, ['.ai-omni', '.aim-see', '[data-testid="ai-step"]', '[data-part="这一轮的改动"]', '.aim-a .txt'])
     writeFileSync(join(OUT, `${name}-${skin}.json`), JSON.stringify(rects))
   } finally {
     await run.close()

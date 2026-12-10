@@ -12,7 +12,7 @@ const SHOTS = process.env.CT_GUIDE_SHOTS ?? join(tmpdir(), 'ct-cal-guide')
 const screenLog = (run: Running) => run.app.evaluate(() => (globalThis as unknown as { cnScreen: string[] }).cnScreen.slice())
 
 const L = {
-  zh: { settings: '设置', calRem: '日历和提醒事项', connect: '连接提醒事项', connected: /已连接iCloud/, title: '日历和提醒事项：最舒服的设置', open: '打开设置', openCal: '打开日历', done: '知道了', only: '我只用画布今日', again: '打开引导', disconnect: '断开', onlyToast: '照最简的设好了', remindAll: '提醒所有带钟点的待办' },
+  zh: { settings: '设置', calRem: '日历和提醒事项', connect: '连接提醒事项', connected: /已连接 iCloud/, title: '日历和提醒事项：最舒服的设置', open: '打开设置', openCal: '打开日历', done: '好', only: '我只用画布今日', again: '打开引导', disconnect: '断开', onlyToast: '已按最简方式设置', remindAll: '提醒所有带时间的待办' },
   en: { settings: 'Settings', calRem: 'Calendar & Reminders', connect: 'Connect Reminders', connected: /Connected to iCloud/, title: 'Calendar & Reminders: the comfortable setup', open: 'Open Settings', openCal: 'Open Calendar', done: 'Got it', only: 'I only use Canvas Today', again: 'Open Guide', disconnect: 'Disconnect', onlyToast: 'Set up the simplest way', remindAll: 'Remind me of every to-do with a time' },
 }
 

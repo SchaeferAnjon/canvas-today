@@ -3,7 +3,7 @@
  * 输入框（AiInput、useComposer）和发出去那条（MatMsg）用的是画布笔记同一套，贴图、拖图、「+」选图、缩略图、删一张、字和图一起时先贴字都一样。
  * - 文案：组件里写中文原句，英文界面用画布笔记那张英文表（同一批组件，画布笔记已经译过）；@cn/ai-engines/shared 的 t() 也交同一份。
  * - 图：主进程存进 pasted/（ct:chatPaste），界面上按名字记一份 data: 网址（index.html 的 CSP 只许 data:）；以前对话里的图打开时去取（ct:chatPasted）。
- * - 引擎、全能模式：画布今日的底行谁来答 · 模型 · 想多久是自己画的（AiInput 的 bar），不走 useConvPick，这几项只给个不碰东西的样子；全能模式开关由 AiChat 直接交给 AiInput 的 omni（ai-omni.tsx 的 omniLine，主进程 ct:chatOmni），不走这里的 aiSetOmni。
+ * - 引擎、全能模式：画布今日的底行 AI 引擎 · 模型 · 推理强度是自己画的（AiInput 的 bar），不走 useConvPick，这几项只给个不碰东西的样子；全能模式开关由 AiChat 直接交给 AiInput 的 omni（ai-omni.tsx 的 omniLine，主进程 ct:chatOmni），不走这里的 aiSetOmni。
  */
 import { Codicon, codiconEl, type CodiconName } from '@cn/design'
 import { setAiChatHost } from '@cn/ai-chat/context'

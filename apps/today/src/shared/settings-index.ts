@@ -49,6 +49,7 @@ const ITEMS: SettingsItem[] = [
   { id: 'glass', pg: 'look', grp: null, label: 'sGlass', kw: '透明 半透明 磨砂 玻璃 不透明 面板 glass' },
   // ---------- 日历和提醒事项 ----------
   { id: 'calGuide', pg: 'calrem', grp: 'sRingGroup', label: 'guideRow', desc: 'guideRowSub', kw: '引导 设置 guide' },
+  // ui-text-keep：搜索关键词里留旧说法「钟点」，搜它也能找到这一项
   { id: 'remindAll', pg: 'calrem', grp: 'sRingGroup', label: 'sRemindAll', desc: 'sRemindAllDesc', kw: '提醒 通知 到点 钟点 alert notification' },
   { id: 'cal', pg: 'calrem', grp: 'sCalGroup', label: 'calRow', kw: '日历 日程 系统日历 calendar events' },
   { id: 'rem', pg: 'calrem', grp: 'sRemGroup', label: 'remRow', kw: '提醒事项 镜像 iCloud iPhone reminders' },

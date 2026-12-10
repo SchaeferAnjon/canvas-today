@@ -145,6 +145,7 @@ const baseOf = (f: RemFields, rid: string, at: number): MirrorBase => ({
 
 const claimTitle = (r: RemItem) => cleanTitle(r.title) || UNTITLED
 
+// ui-text-keep-start：提交说明写进库的 Git 历史（历史、撤销都按它认），和画布笔记的提交一样不按界面字改
 /** 提交说明里怎么说（提交说明一律中文，和画布今日别的提交一样） */
 function say(w: WriteBack): string {
   switch (w.op) {
@@ -162,6 +163,7 @@ function say(w: WriteBack): string {
       return `给「${w.title}」加编号（镜像进提醒事项）`
   }
 }
+// ui-text-keep-end
 
 export class RemMirror {
   private file: MirrorFile
@@ -482,6 +484,7 @@ export class RemMirror {
     }
     if (write.length) {
       try {
+        // ui-text-keep：提交说明（Git 历史）
         await v.change([path], '画布今日：从提醒事项加了' + write.map((r) => `「${claimTitle(r)}」`).join(''), (now) => {
           let text = now.get(path) ?? `# ${path.replace(/^.*\//, '').replace(/\.md$/i, '')}\n\n`
           for (const r of write) {

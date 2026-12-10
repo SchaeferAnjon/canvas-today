@@ -39,7 +39,7 @@ test('「全部」：没写日子的也在，按文件夹、笔记分；笔记�
     if (SHOTS) await page.screenshot({ path: join(SHOTS, '1-全部.png') })
     // 勾掉「买打印纸」：马上从「全部」里移走，左栏的数少一
     await row(page, '买打印纸').locator('.cb').click()
-    await expect(page.locator('.toast')).toContainText('勾掉了「买打印纸」')
+    await expect(page.locator('.toast')).toContainText('已完成「买打印纸」')
     await expect(page.locator('.center .row', { hasText: '买打印纸' })).toHaveCount(0)
     await expect(nav(page, 'all').locator('.cnt')).toHaveText(String(n0 - 1))
     // 点笔记名：开这一篇的清单

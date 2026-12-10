@@ -9,7 +9,7 @@ const subs = new Set<(offset: number) => void>()
 
 function parseLocal(s: string): number {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(s)
-  if (!m) throw new Error(`钟点写法不对：${s}（要 2026-11-22T10:20:00）`)
+  if (!m) throw new Error(`时间格式有误：${s}（应为 2026-11-22T10:20:00）`)
   return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6] ?? 0)).getTime()
 }
 

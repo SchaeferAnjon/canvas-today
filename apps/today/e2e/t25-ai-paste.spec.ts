@@ -43,7 +43,7 @@ async function drop(page: Page, png: Buffer) {
   }, [...png])
   await target.dispatchEvent('dragenter', { dataTransfer: dt })
   await target.dispatchEvent('dragover', { dataTransfer: dt })
-  await expect(panel(page).getByTestId('ai-drop-say')).toHaveText('松手附上这张图')
+  await expect(panel(page).getByTestId('ai-drop-say')).toHaveText(/松开以附加图片/)
   await target.dispatchEvent('drop', { dataTransfer: dt })
   await expect(panel(page).getByTestId('ai-drop-say')).toHaveCount(0)
 }
@@ -60,10 +60,10 @@ test('贴图：⌘V 真剪贴板、拖进来、第 5 张提示上限、删一张
     await page.locator('.abar.r .ab[data-k="ai"]').click()
     const p = panel(page)
     await expect(p).toBeVisible()
-    // 输入框是画布笔记那一个：「+」、谁来答 · 模型 · 想多久照旧、发送
+    // 输入框是画布笔记那一个：「+」、AI 引擎 · 模型 · 推理强度照旧、发送
     await expect(p.getByTestId('ai-input')).toBeVisible()
     await expect(p.getByRole('button', { name: '加图' })).toBeVisible()
-    await expect(p.getByRole('button', { name: '谁来答' })).toBeVisible()
+    await expect(p.getByRole('button', { name: 'AI 引擎' })).toBeVisible()
 
     // 1. 剪贴板里真放一张图，⌘V（这台 Mac 的剪贴板先整个记下来，贴完放回去）
     await run.app.evaluate(async ({ clipboard, ClipboardItem }, b64) => {
@@ -85,7 +85,7 @@ test('贴图：⌘V 真剪贴板、拖进来、第 5 张提示上限、删一张
     }
     await expect(box(page)).toHaveValue('①')
     await expect(mats(page).first().locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/)
-    await expect(p.getByTestId('ai-hint')).toHaveText('1张图 · 字里的 ①② 是它们的位置')
+    await expect(p.getByTestId('ai-hint')).toHaveText(/^1 ?张图/)
 
     // 2. 拖一张进来
     await drop(page, PNGS[1]!)
@@ -97,14 +97,14 @@ test('贴图：⌘V 真剪贴板、拖进来、第 5 张提示上限、删一张
     await paste(page, PNGS[3]!)
     await expect(mats(page)).toHaveCount(4)
     await paste(page, PNGS[4]!)
-    await expect(p.locator('.aim-note')).toHaveText('最多4张')
+    await expect(p.locator('.aim-note')).toHaveText(/^最多 ?4 ?张$/)
     await expect(mats(page)).toHaveCount(4)
     await expect(box(page)).toHaveValue('①②③④')
     await expect(p.locator('.aim-note')).toHaveCount(0, { timeout: 5000 })
 
     // 4. 删掉第二张（拖进来的那张）：字里的编号跟着改
     await mats(page).nth(1).hover()
-    await mats(page).nth(1).getByRole('button', { name: '删掉这块' }).click()
+    await mats(page).nth(1).getByRole('button', { name: '移除' }).click()
     await expect(mats(page)).toHaveCount(3)
     await expect(box(page)).toHaveValue('①②③')
 
@@ -114,7 +114,7 @@ test('贴图：⌘V 真剪贴板、拖进来、第 5 张提示上限、删一张
     await paste(page, PNGS[5]!, '周一 8:00 高数\n周三 14:00 实验')
     await expect(box(page)).toHaveValue('①②③照这几张周一 8:00 高数\n周三 14:00 实验')
     await expect(mats(page)).toHaveCount(3)
-    await expect(p.getByTestId('ai-paste-alt')).toHaveText('同时有一张图·改贴图片')
+    await expect(p.getByTestId('ai-paste-alt')).toHaveText(/图.*·(改贴图片|粘贴为图片)/)
     await p.getByTestId('ai-paste-alt-go').click()
     await expect(mats(page)).toHaveCount(4)
     await expect(box(page)).toHaveValue('①②③照这几张④')

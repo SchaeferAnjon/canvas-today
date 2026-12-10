@@ -41,11 +41,11 @@ test('真的 Claude Code 全能模式：用户原话', async () => {
     await ta.press('Enter')
     const asked: string[] = []
     // 答完之前：要点头的一律「不要」
-    while (await p.getByRole('button', { name: '停下' }).isVisible()) {
+    while (await p.getByRole('button', { name: /停下|停止/ }).isVisible()) {
       const ask = p.locator('[data-part="等你点头"]').first()
       if (await ask.isVisible().catch(() => false)) {
         asked.push(await ask.innerText())
-        await ask.getByRole('button', { name: '不要' }).click()
+        await ask.getByRole('button', { name: '丢掉' }).click()
       }
       if (Date.now() - t0 > 840_000) throw new Error('15 分钟没答完')
       await page.waitForTimeout(500)

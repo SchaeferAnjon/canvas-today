@@ -47,20 +47,20 @@ test('排进空着的时间：右栏开对话、日历上虚线框、去掉一�
     await expect(page.locator('.right .tabs .tab.on')).toHaveText('AI')
     const p = panel(page)
     await expect(p.locator('.aim-h .ttl')).toHaveText('新对话')
-    await expect(p.locator('[data-see="tasks"]')).toHaveText(/^待办\d+条$/)
-    await expect(p.locator('[data-see="inbox"]')).toHaveText('收件箱4条')
-    await expect(p.locator('[data-see="events"]')).toHaveText('日历6个日程')
-    await expect(p.locator('.aim-can')).toHaveText('能动手：改日子和钟点、优先级、拆小步')
-    await expect(p.locator('.aim-empty .sug')).toHaveText(['把这周的作业排进空着的时间', '明天太满了，帮我挪一挪', '把收件箱这几条按优先级排好'])
+    await expect(p.locator('.seen-row [data-seen="tasks"]')).toHaveAttribute('data-tip', /^待办 · \d+$/)
+    await expect(p.locator('.seen-row [data-seen=\"inbox\"]')).toHaveAttribute('data-tip', '收件箱 · 4')
+    await expect(p.locator('.seen-row [data-seen=\"events\"]')).toHaveAttribute('data-tip', '日历 · 6 个日程')
+    await expect(p.locator('.seen-row [data-seen=\"can\"]')).toHaveAttribute('data-tip', '操作 · 修改日期和时间、优先级、拆小步')
+    await expect(p.locator('.aim-empty .sug')).toHaveText(['把这周的作业排进空着的时间', '明天太满了，帮我调整一下', '把收件箱这几条按优先级排好'])
     const hw = run.read('课程/线性代数/作业.md')
     const l06 = run.read('课程/ecp/Lecture06 笔记.md')
 
     await p.locator('.aim-empty .sug').first().click()
     await expect(p.locator('.aim-u')).toHaveText('把这周的作业排进空着的时间')
     await expect(p.locator('.thinking')).toBeVisible()
-    await expect(p.getByRole('button', { name: '停下' })).toBeVisible()
-    await expect(card(page).locator('.ah')).toContainText('想改4条收下后一次写进库')
-    await expect(p.locator('.aim-a .step')).toHaveText([/^读了这两周的待办：\d+条，收件箱4条$/, '读了系统日历：和爸妈视频、组会、ecp 课……6个日程'])
+    await expect(p.getByRole('button', { name: /停下|停止/ })).toBeVisible()
+    await expect(card(page).locator('.ah')).toContainText('建议修改 4 条收下后一次写进库')
+    await expect(p.locator('.aim-a .step')).toHaveText([/^已读取这两周的待办：\d+ 条，收件箱 4 条$/, '已读取系统日历 6 个日程：和爸妈视频、组会、ecp 课……'])
     await expect(p.locator('.aim-a .who')).toContainText('Claude Code · Opus 5.5 · High')
     await expect(p.locator('.aim-h .ttl')).toHaveText('把这周的作业排进空着的时间')
     await expect(card(page).locator('.mv b')).toHaveText(['第三章习题 1–10', '推一遍链式法则', '做第 6 讲的练习', '复习特征值'])
@@ -77,20 +77,20 @@ test('排进空着的时间：右栏开对话、日历上虚线框、去掉一�
     await card(page).getByRole('checkbox', { name: '复习特征值' }).uncheck()
     await expect(page.locator('.cal-blk.ghost')).toHaveCount(3)
     await card(page).getByRole('button', { name: '收下' }).click()
-    await expect(page.locator('.toast')).toContainText('AI改了3条：都写进了笔记，一次提交')
-    await expect(page.locator('.toast')).toContainText('照改动卡改了钟点')
-    await expect(card(page)).toContainText('收下了：改了3条一次提交 · 能撤回')
+    await expect(page.locator('.toast')).toContainText('AI 已修改 3 条：已写入笔记，一次提交')
+    await expect(page.locator('.toast')).toContainText('照改动卡改了时间')
+    await expect(card(page)).toContainText('已收下：已修改 3 条一次提交 · 可撤销')
     await expect(page.locator('.cal-blk.ghost')).toHaveCount(0)
     await expect.poll(() => run.read('课程/线性代数/作业.md')).toBe(hw.replace('第三章习题 1–10 📅 2026-11-24 ⏫', '第三章习题 1–10 📅 2026-11-24 10:00 ⏫'))
     expect(run.read('课程/ecp/Lecture06 笔记.md')).toBe(l06.replace('推一遍链式法则 📅 2026-11-26', '推一遍链式法则 📅 2026-11-26 10:00').replace('做第 6 讲的练习 📅 2026-11-27', '做第 6 讲的练习 📅 2026-11-27 11:00'))
-    await expect.poll(() => commits(run.vault)[0]).toBe('画布今日：AI 改了3条（把这周的作业排进空着的时间）')
+    await expect.poll(() => commits(run.vault)[0]).toBe('画布今日：AI 改了 3 条（把这周的作业排进空着的时间）')
     await expect(page.locator('.cal-col[data-drop="day:2026-11-27"] .cal-blk:not(.ev):not(.ghost)', { hasText: '做第 6 讲的练习' })).toBeVisible()
 
     // 撤销：几篇一次全回去，卡上写撤销了
-    await page.locator('.toast').getByRole('button', { name: '撤回' }).click()
+    await page.locator('.toast').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => run.read('课程/线性代数/作业.md')).toBe(hw)
     await expect.poll(() => run.read('课程/ecp/Lecture06 笔记.md')).toBe(l06)
-    await expect(card(page)).toContainText('撤回了：3条改回原样')
+    await expect(card(page)).toContainText('已撤销：3 条已恢复原样')
 
     // 存在画布笔记的对话目录里（和画布笔记的 AI 对话同一种文件），对话菜单列得出
     const s = stored(root)
@@ -107,7 +107,7 @@ test('排进空着的时间：右栏开对话、日历上虚线框、去掉一�
     await openAi(page)
     await expect(panel(page).locator('.aim-h .ttl')).toHaveText('把这周的作业排进空着的时间')
     await expect(panel(page).locator('.aim-u')).toHaveText('把这周的作业排进空着的时间')
-    await expect(card(page)).toContainText('撤回了：3条改回原样')
+    await expect(card(page)).toContainText('已撤销：3 条已恢复原样')
     // 新对话「+」：空的；对话菜单里点回刚才那一段
     await panel(page).getByRole('button', { name: '新对话' }).click()
     await expect(panel(page).locator('.aim-empty')).toBeVisible()
@@ -126,7 +126,7 @@ test('明天太满了：清单上标出挪到哪天，不要就什么都不改�
     await page.locator('.nav[data-k="tomorrow"]').click()
     await openAi(page)
     const tomorrowFiles = { a: run.read('阅读/杀死一只知更鸟.md'), b: run.read('项目/画布今日.md') }
-    await say(page, '明天太满了，帮我挪一挪')
+    await say(page, '明天太满了，帮我调整一下')
     await expect(card(page).locator('.mv b')).toHaveText(['和设计对一遍截图', '读第三章'])
     await expect(row(page, '读第三章').locator('.aim-mv')).toHaveText('→ 周四')
     await expect(row(page, '和设计对一遍截图').locator('.aim-mv')).toHaveText('→ 周二 10:00')
@@ -138,8 +138,8 @@ test('明天太满了：清单上标出挪到哪天，不要就什么都不改�
     await expect(page.locator('.cal-col[data-drop="day:2026-11-24"] .cal-blk.ghost')).toContainText('和设计对一遍截图')
     await page.locator('.ab[data-k="lists"]').click()
     await page.locator('.nav[data-k="tomorrow"]').click()
-    await card(page).getByRole('button', { name: '不要' }).click()
-    await expect(card(page)).toContainText('没要这2条，什么都没改')
+    await card(page).getByRole('button', { name: '丢掉' }).click()
+    await expect(card(page)).toContainText('已丢掉这 2 条，未做修改')
     await expect(page.locator('.aim-mv')).toHaveCount(0)
     expect(run.read('阅读/杀死一只知更鸟.md')).toBe(tomorrowFiles.a)
     expect(run.read('项目/画布今日.md')).toBe(tomorrowFiles.b)
@@ -158,7 +158,7 @@ test('明天太满了：清单上标出挪到哪天，不要就什么都不改�
       inbox.replace('回导师邮件 🔽', '回导师邮件 ⏫').replace('- [ ] 买打印纸\n', '- [ ] 买打印纸 🔽\n').replace('第二章\n', '第二章 🔽\n').replace('给猫买粮\n', '给猫买粮 🔼\n'),
     )
     await expect(page.locator('.q.q1 .row', { hasText: '回导师邮件' })).toBeVisible()
-    await expect.poll(() => commits(run.vault)[0]).toBe('画布今日：AI 改了4条（明天太满了，帮我挪一挪）')
+    await expect.poll(() => commits(run.vault)[0]).toBe('画布今日：AI 改了 4 条（明天太满了，帮我调整一下）')
 
     // 拆小步：清单上「+4步」，收下写进那一行下面（缩进一格的「- [ ]」）
     await page.locator('.ab[data-k="lists"]').click()
@@ -166,8 +166,8 @@ test('明天太满了：清单上标出挪到哪天，不要就什么都不改�
     const paper = run.read('写作/小论文计划.md')
     await say(page, '把补实验图拆成小步')
     await expect(card(page).locator('.steps li')).toHaveText(['把三组实验结果导出成表', '画准确率曲线', '画消融对比柱状图', '图注和编号对上正文'])
-    await expect(card(page).locator('.mv small em')).toHaveText('拆成4步')
-    await expect(row(page, '补实验图').locator('.aim-mv')).toHaveText('+4步')
+    await expect(card(page).locator('.mv small em')).toHaveText('拆成 4 步')
+    await expect(row(page, '补实验图').locator('.aim-mv')).toHaveText('+4 步')
     await card(page).getByRole('button', { name: '收下' }).click()
     await expect
       .poll(() => run.read('写作/小论文计划.md'))
@@ -184,24 +184,24 @@ test('⌘K：像要排日程的话第一行「问AI：…」回车直接开对�
     await page.keyboard.press('Meta+k')
     const pal = page.locator('.pal')
     await page.keyboard.type('把这周的作业排好')
-    await expect(pal.locator('.pr').first()).toHaveText('问AI：把这周的作业排好')
+    await expect(pal.locator('.pr').first()).toHaveText('问 AI：把这周的作业排好')
     await page.keyboard.press('Enter')
     await expect(pal).toHaveCount(0)
     await expect(panel(page)).toBeVisible()
     await expect(panel(page).locator('.aim-u')).toHaveText('把这周的作业排好')
-    await expect(card(page).locator('.ah')).toContainText('想改4条')
+    await expect(card(page).locator('.ah')).toContainText('建议修改 4 条')
 
     // 别的话：第一行还是加一条，「问AI」在搜到的待办后面
     await page.keyboard.press('Meta+k')
     await page.keyboard.type('冰岛')
     // 名字里有「冰岛」的清单排在搜到的待办后面（bug 一批 1125b：⌘K 搜得到清单）
-    await expect(pal.locator('.pr')).toHaveText([/^加一条「冰岛」/, /订冰岛租车/, /^冰岛行程/, '问AI：冰岛'])
+    await expect(pal.locator('.pr')).toHaveText([/^新建待办「冰岛」/, /订冰岛租车/, /^冰岛行程/, '问 AI：冰岛'])
     await page.keyboard.press('Escape')
 
     // 已经有对话时 ⌘K 开新的一段
     await page.keyboard.press('Meta+k')
     await page.keyboard.type('今天的待办放到下午（测试：撞日程）')
-    await expect(pal.locator('.pr').first()).toHaveText('问AI：今天的待办放到下午（测试：撞日程）')
+    await expect(pal.locator('.pr').first()).toHaveText('问 AI：今天的待办放到下午（测试：撞日程）')
     await page.keyboard.press('Enter')
     await expect(panel(page).locator('.aim-u')).toHaveText('今天的待办放到下午（测试：撞日程）')
     // 排到 16:00 撞上「和爸妈视频」：软件不收，说为什么
@@ -236,19 +236,19 @@ test('换一家只管这一段：画布笔记设置不动、新对话回到跟�
     const p = panel(page)
     await say(page, '你好')
     await expect(p.locator('.aim-a .who').last()).toHaveText('Claude Code · Opus 5.5 · High')
-    // 谁来答：四家（装在哪）
-    await p.getByRole('button', { name: '谁来答' }).click()
+    // AI 引擎：四家（装在哪）
+    await p.getByRole('button', { name: 'AI 引擎' }).click()
     const menu = p.locator('.aim-in .aim-menu')
     await expect(menu.locator('.it .nm')).toHaveText(['Claude Code', 'Codex', 'Gemini', 'OpenCode', 'Claude API', 'OpenAI API', 'DeepSeek API', 'OpenRouter API'])
-    await expect(menu).toContainText('跟画布笔记 设置 › AI 里「AI对话」那一行；这里换的只管这一段')
+    await expect(menu).toContainText('跟随画布笔记 设置 › AI 中「AI 对话」一行；在此更换只影响当前对话')
     await menu.locator('.it', { hasText: 'Codex' }).click()
     await expect(menu).toHaveCount(0)
     await say(page, '再看看')
     await expect(p.locator('.aim-a .who').last()).toContainText('Codex')
     // 画布笔记的设置没动
     expect(readFileSync(notesAi, 'utf8')).toBe(before)
-    // 想多久：换一档也只记在这一段
-    await p.getByRole('button', { name: '谁来答' }).click()
+    // 推理强度：换一档也只记在这一段
+    await p.getByRole('button', { name: 'AI 引擎' }).click()
     await expect(menu).toContainText('这一段自己选的，只管这一段对话')
     await page.keyboard.press('Escape')
     // 新对话：回到跟设置（Claude Code）
@@ -258,21 +258,21 @@ test('换一家只管这一段：画布笔记设置不动、新对话回到跟�
     // 回到刚才那一段：还是 Codex
     await p.locator('.aim-h .ttl').click()
     await p.locator('.aim-h .aim-menu .it', { hasText: '你好' }).filter({ hasNotText: '你好呀' }).click()
-    await p.getByRole('button', { name: '谁来答' }).click()
+    await p.getByRole('button', { name: 'AI 引擎' }).click()
     await expect(menu.locator('.it', { hasText: 'Codex' }).locator('.ck svg')).toBeVisible()
     await menu.getByRole('menuitem', { name: '回到跟设置' }).click()
-    await p.getByRole('button', { name: '谁来答' }).click()
+    await p.getByRole('button', { name: 'AI 引擎' }).click()
     await expect(menu.locator('.it', { hasText: 'Claude Code' }).locator('.ck svg')).toBeVisible()
     await page.keyboard.press('Escape')
     expect(readFileSync(notesAi, 'utf8')).toBe(before)
 
     // 藏起「家里」：看得到的日程少了它的四个（和爸妈视频、和小林吃饭、牙医、交房租）
-    await expect(p.locator('[data-see="events"]')).toHaveText('日历6个日程')
+    await expect(p.locator('.seen-row [data-seen=\"events\"]')).toHaveAttribute('data-tip', '日历 · 6 个日程')
     await page.locator('.ab[data-k="calendar"]').click()
     await page.locator('[data-part="系统日历"] .calrow', { hasText: '家里' }).locator('.calsw').click()
-    await expect(p.locator('[data-see="events"]')).toHaveText('日历2个日程')
+    await expect(p.locator('.seen-row [data-seen=\"events\"]')).toHaveAttribute('data-tip', '日历 · 2 个日程')
     await say(page, '把这周的作业排进空着的时间')
-    await expect(p.locator('.aim-a .step').last()).toHaveText('读了系统日历：组会、ecp 课2个日程')
+    await expect(p.locator('.aim-a .step').last()).toHaveText('已读取系统日历 2 个日程：组会、ecp 课')
   } finally {
     await run.close()
   }

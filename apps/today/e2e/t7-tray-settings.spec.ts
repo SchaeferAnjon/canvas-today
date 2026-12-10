@@ -15,20 +15,20 @@ test('菜单栏小窗：今天几条、勾掉、快速加一条（弹全局小�
     await expect.poll(() => run.app.windows().length).toBe(2)
     const tray = run.app.windows().find((w) => w !== page)!
     await expect(tray.locator('.trh b')).toHaveText('今天')
-    await expect(tray.locator('.trn')).toHaveText(/^还有\d+条$/)
+    await expect(tray.locator('.trn')).toHaveText(/^还有 \d+ 条$/)
     const n0 = Number((await tray.locator('.trn').innerText()).match(/\d+/)![0])
     await expect(tray.locator('.row', { hasText: '交 ecp 作业 2' })).toBeVisible()
     await tray.locator('.row', { hasText: '取快递' }).locator('.cb').click()
     await expect.poll(() => run.read('收件箱/待办.md')).toContain('- [x] 取快递 📅 2026-11-22 ✅ 2026-11-22')
-    await expect(tray.locator('.trn')).toHaveText(`还有${n0 - 1}条`)
+    await expect(tray.locator('.trn')).toHaveText(`还有 ${n0 - 1} 条`)
     // 底下「加一条」弹全局快速加一条的小框（t21-quickadd 细测）
     await tray.locator('.tradd').click()
     await expect.poll(() => run.app.windows().some((w) => w.url().endsWith('/quick.html'))).toBe(true)
     const qp = run.app.windows().find((w) => w.url().endsWith('/quick.html'))!
-    await qp.getByLabel('快速加一条').fill('下午四点 打电话给房东')
-    await qp.getByLabel('快速加一条').press('Enter')
+    await qp.getByLabel('快速新建待办').fill('下午四点 打电话给房东')
+    await qp.getByLabel('快速新建待办').press('Enter')
     await expect.poll(() => run.read('收件箱/待办.md')).toContain('- [ ] 打电话给房东 📅 2026-11-22 16:00\n')
-    await expect(tray.locator('.trn')).toHaveText(`还有${n0}条`)
+    await expect(tray.locator('.trn')).toHaveText(`还有 ${n0} 条`)
     // 主窗口也跟着变了
     await expect(row(page, '打电话给房东')).toBeVisible()
     await tray.locator('.row', { hasText: '交 ecp 作业 2' }).locator('.rt').click()
@@ -56,8 +56,8 @@ test('设置（照画布笔记分页）：不跟画布笔记时换 A 风格、�
     await nav.getByRole('button', { name: '外观' }).click()
     await expect(s.getByRole('heading', { name: '外观' })).toBeVisible()
     await s.getByRole('switch', { name: '和画布笔记一样' }).click()
-    await expect(s.getByTestId('settings-toast')).toHaveText(/已存 · 「和画布笔记一样」关了\s*撤回/)
-    await s.getByRole('radio', { name: /^A · 照VS Code/ }).click()
+    await expect(s.getByTestId('settings-toast')).toHaveText(/已保存 · 已关闭「和画布笔记一样」\s*撤销/)
+    await s.getByRole('radio', { name: /^A · 照 VS Code/ }).click()
     await expect(page.locator('.win')).toHaveClass(/fa/)
     // A 里设置换成中间一个标签，开着的还是「外观」这一页（面包屑在设置标签前面时不出，同画布笔记）
     await expect(page.locator('.center .tabs .tab[data-k="settings"]')).toHaveClass(/on/)
@@ -65,7 +65,7 @@ test('设置（照画布笔记分页）：不跟画布笔记时换 A 风格、�
     // 提示条上「撤回」：回到原来的主题（弹窗换成标签是另一块，换风格那一下的提示条不跟过去，用换主题试）
     await s.getByRole('radio', { name: '深湖' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-skin', 'petrol')
-    await s.getByTestId('settings-toast').getByRole('button', { name: '撤回' }).click()
+    await s.getByTestId('settings-toast').getByRole('button', { name: '撤销' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-skin', 'sky')
     await s.getByRole('radio', { name: '深湖' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-skin', 'petrol')

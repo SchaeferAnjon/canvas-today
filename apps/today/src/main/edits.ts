@@ -54,6 +54,7 @@ function copyEdit(e: EditReq['edit']): CopyEdit | null {
 
 const noteTitle = (path: string) => path.replace(/^.*\//, '').replace(/\.md$/i, '')
 
+// ui-text-keep-start：提交说明写进库的 Git 历史（历史、撤销都按它认），和画布笔记的提交一样不按界面字改
 /** 提交说明里怎么说这个动作 */
 function say(req: EditReq, title: string): string {
   const e = req.edit
@@ -86,6 +87,7 @@ function say(req: EditReq, title: string): string {
       return `「${title}」挪进《${noteTitle(e.to)}》`
   }
 }
+// ui-text-keep-end
 
 export async function applyEdit(v: TaskVault, req: EditReq, today: ISODate): Promise<EditResult> {
   const title = parseTaskLine(req.raw)?.title ?? req.raw
@@ -94,7 +96,7 @@ export async function applyEdit(v: TaskVault, req: EditReq, today: ISODate): Pro
   // 只读的那几篇（不是 UTF-8、换行不规整）不跟着改，免得整次改动都改不成
   const copies = ce ? copiesOf(v.snapshot().tasks, req).filter((c) => !v.isReadOnly(c.path)) : []
   const paths = [...new Set([req.path, ...(req.edit.op === 'move' ? [req.edit.to] : []), ...copies.map((c) => c.path)])]
-  const also = copies.length ? `（${copies.length + 1}处一起改）` : ''
+  const also = copies.length ? `（${copies.length + 1} 处一起改）` : ''
   try {
     const r = await v.change(paths, '画布今日：' + say(req, title) + also, (now) => {
       const text = now.get(req.path)
@@ -216,7 +218,7 @@ export async function addSubtasks(v: TaskVault, t: { path: string; line: number;
   const clean = titles.map((x) => x.trim()).filter(Boolean)
   if (!clean.length) return { ok: false, reason: 'failed', message: '没有要加的' }
   try {
-    const r = await v.change([t.path], `画布今日：「${t.title}」拆成${clean.length}步`, (now) => {
+    const r = await v.change([t.path], `画布今日：「${t.title}」拆成 ${clean.length} 步`, (now) => {
       const text = now.get(t.path)
       if (text == null) return null
       const n = locate(text, t.line, t.raw)
@@ -238,7 +240,7 @@ export async function setTimes(v: TaskVault, items: { path: string; line: number
   const paths = [...new Set(items.map((x) => x.path))]
   try {
     let n = 0
-    const r = await v.change(paths, `画布今日：AI 把${items.length}条排进空着的时间`, (now) => {
+    const r = await v.change(paths, `画布今日：AI 把 ${items.length} 条排进空着的时间`, (now) => {
       const out = new Map<string, string | null>()
       for (const p of paths) {
         let text = now.get(p)
@@ -269,7 +271,7 @@ export async function applyPlan(v: TaskVault, changes: PlanChange[], title: stri
   const paths = [...new Set(changes.map((x) => x.path))]
   try {
     let n = 0
-    const r = await v.change(paths, `画布今日：AI 改了${changes.length}条（${title}）`, (now) => {
+    const r = await v.change(paths, `画布今日：AI 改了 ${changes.length} 条（${title}）`, (now) => {
       const out = new Map<string, string | null>()
       for (const p of paths) {
         let text = now.get(p)
@@ -345,6 +347,7 @@ export async function addTask(v: TaskVault, text: string, ctx: AddCtx, today: IS
   try {
     const below = attach ? await attach(path) : []
     let created = false
+    // ui-text-keep：提交说明（Git 历史）
     const r = await v.change([path], `画布今日：加了「${title}」`, (now) => {
       let cur = now.get(path) ?? null
       if (cur === null) {

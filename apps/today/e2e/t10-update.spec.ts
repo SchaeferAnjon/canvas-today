@@ -28,7 +28,7 @@ test('开发版不查更新；下好了底栏出「重启更新到 x」，装不
     await page.keyboard.press('Meta+,')
     const s = page.getByRole('dialog', { name: '设置' })
     await expect(s.getByTestId('update-line')).toHaveText(`版本${V} · 开发版，不自动更新`)
-    await expect(s.getByRole('button', { name: '现在查一次' })).toHaveCount(0)
+    await expect(s.getByRole('button', { name: '立即检查' })).toHaveCount(0)
     await expect(page.getByTestId('update-bar')).toHaveCount(0)
     const auto = s.getByRole('switch', { name: '自动检查更新' })
     // 开发版：开关灰掉、点不了（同画布笔记）
@@ -44,22 +44,22 @@ test('开发版不查更新；下好了底栏出「重启更新到 x」，装不
 
     // 正在下载：进度条和百分比，没有能点的
     await push(run, { phase: 'downloading', version: '0.1.1', percent: 40 })
-    await expect(s.getByTestId('update-line')).toHaveText(`版本${V} · 正在下载新版本0.1.1 · 40%`)
+    await expect(s.getByTestId('update-line')).toHaveText(`版本${V} · 正在下载新版本 0.1.1 · 40%`)
     await expect(s.locator('.ubar > i')).toHaveAttribute('style', /width: 40%/)
     await expect(s.getByTestId('update-line').getByRole('button')).toHaveCount(0)
 
     // 下好了：设置里那一行「重启更新」、「看看改了什么」打开发布页；底栏最右端「重启更新到 0.1.1」
     await push(run, { phase: 'ready', version: '0.1.1', percent: 100 })
-    await expect(s.getByTestId('update-line')).toHaveText(`版本${V} · 新版本0.1.1已下好 · 重启更新 · 看看改了什么`)
+    await expect(s.getByTestId('update-line')).toHaveText(`版本${V} · 新版本 0.1.1 已下载 · 重启更新 · 查看更新内容`)
     await expect(s.getByRole('button', { name: '重启更新' })).toBeVisible()
-    await s.getByRole('button', { name: '看看改了什么' }).click()
+    await s.getByRole('button', { name: '查看更新内容' }).click()
     await expect
       .poll(() => app.evaluate(() => (globalThis as unknown as { cnScreen: string[] }).cnScreen))
       .toContain(`用浏览器打开 https://github.com/SchaeferAnjon/canvas-today/releases/tag/v${V}`)
     await page.keyboard.press('Escape')
     const bar = page.getByTestId('update-bar')
     await expect(bar).toHaveText('重启更新到0.1.1')
-    await expect(bar).toHaveAttribute('title', /下次退出时自动装上/)
+    await expect(bar).toHaveAttribute('title', /下次退出时自动安装/)
     // 开发版里主进程的更新是 off：点了不重启，按钮回来
     await bar.click()
     await expect(bar).toBeEnabled()
@@ -67,14 +67,14 @@ test('开发版不查更新；下好了底栏出「重启更新到 x」，装不
 
     // 装不上（签名对不上）：底栏「更新没装上」，点开是设置，状态行写原因
     await push(run, { phase: 'error', version: '0.1.1', error: 'code failed to satisfy specified code requirement(s)' })
-    await expect(bar).toHaveText('更新没装上')
+    await expect(bar).toHaveText('更新安装失败')
     await bar.click()
-    await expect(s.getByTestId('update-line')).toHaveText(`版本${V} · 没装上：新版本的签名和装着的这一版对不上，没有装；去GitHub发布页重新下载安装一次就好 · 再查一次`)
-    await expect(s.getByRole('button', { name: '再查一次' })).toBeVisible()
+    await expect(s.getByTestId('update-line')).toHaveText(`版本${V} · 安装失败：新版本的签名与当前版本不一致，未安装；请从 GitHub 发布页重新下载安装 · 重新检查`)
+    await expect(s.getByRole('button', { name: '重新检查' })).toBeVisible()
     // 查过、是最新的：「现在查一次」
     await push(run, { phase: 'latest', checkedAt: Date.now() })
     await expect(s.getByTestId('update-line')).toContainText('已是最新')
-    await expect(s.getByRole('button', { name: '现在查一次' })).toBeVisible()
+    await expect(s.getByRole('button', { name: '立即检查' })).toBeVisible()
 
     // 英文
     await s.getByLabel('界面语言').selectOption({ label: 'English' })

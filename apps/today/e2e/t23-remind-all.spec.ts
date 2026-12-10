@@ -1,6 +1,6 @@
 /**
  * 待办默认提醒（2026-11-24 用户定）：设置 › 日历和提醒事项「提醒所有带钟点的待办」默认开：
- * 有钟点、没写 🔔 的也照「准时」排本机通知、镜像进提醒事项（文件里不补 🔔）；关了只认写了 🔔 的。
+ * 有钟点、没写 🔔 的也照「准时」排本机通知、镜像进提醒事项（文件中不补写 🔔）；关了只认写了 🔔 的。
  * 快速加一条「明天 8 点交报告」→ 那一行有钟点、没有 🔔 → 到 8 点响；关掉开关后「今天 9 点开组会」到点不响。
  * 连上提醒事项（小助手 --memory，假的）：那一条镜像进去、闹钟在到期那一刻；关掉开关从提醒事项里拿掉。
  */
@@ -21,7 +21,7 @@ async function quickAdd(run: Running, text: string) {
   await press(run)
   await expect.poll(() => run.app.windows().some((w) => w.url().endsWith('/quick.html'))).toBe(true)
   const qp = run.app.windows().find((w) => w.url().endsWith('/quick.html'))!
-  const box = qp.getByLabel('快速加一条')
+  const box = qp.getByLabel('快速新建待办')
   await expect(box).toBeVisible()
   await box.fill(text)
   await expect(qp.locator('#qgot .chip').first()).toBeVisible()
@@ -43,9 +43,9 @@ test('提醒所有带钟点的待办（默认开）：快速加「明天 8 点�
     expect(run.read('收件箱/待办.md')).not.toContain('交报告 📅 2026-11-23 08:00 🔔')
     // 设置里那颗开关默认开着
     const s = await calRem(run.page)
-    const sw = s.getByRole('switch', { name: '提醒所有带钟点的待办' })
+    const sw = s.getByRole('switch', { name: '提醒所有带时间的待办' })
     await expect(sw).toHaveAttribute('aria-checked', 'true')
-    await expect(s.locator('[data-row="remindAll"]')).toContainText('文件里不补 🔔')
+    await expect(s.locator('[data-row="remindAll"]')).toContainText('文件中不补写 🔔')
     await run.page.keyboard.press('Escape')
     // 到点照准时响
     await setClock(run, '2026-11-23T07:59:58')
@@ -56,8 +56,8 @@ test('提醒所有带钟点的待办（默认开）：快速加「明天 8 点�
     await quickAdd(run, '今天 9 点开组会')
     await expect.poll(() => run.read('收件箱/待办.md')).toContain('- [ ] 开组会 📅 2026-11-23 09:00\n')
     const s2 = await calRem(run.page)
-    await s2.getByRole('switch', { name: '提醒所有带钟点的待办' }).click()
-    await expect(s2.getByRole('switch', { name: '提醒所有带钟点的待办' })).toHaveAttribute('aria-checked', 'false')
+    await s2.getByRole('switch', { name: '提醒所有带时间的待办' }).click()
+    await expect(s2.getByRole('switch', { name: '提醒所有带时间的待办' })).toHaveAttribute('aria-checked', 'false')
     await run.page.keyboard.press('Escape')
     await setClock(run, '2026-11-23T09:00:30')
     await run.page.waitForTimeout(2500)
@@ -75,7 +75,7 @@ test('连上提醒事项：快速加「明天 8 点交报告」镜像进「画�
     const s = await calRem(run.page)
     const r = s.locator('[data-row="rem"]')
     await r.getByRole('button', { name: '连接提醒事项' }).click()
-    await expect(r).toContainText(/已连接iCloud/, { timeout: 10_000 })
+    await expect(r).toContainText(/已连接 iCloud/, { timeout: 10_000 })
     await run.page.keyboard.press('Escape')
     await quickAdd(run, '明天 8 点交报告')
     await expect.poll(() => mem(run).items.find((i) => i.title === '交报告'), { timeout: 15_000 }).toMatchObject({ due: '2026-11-23 08:00', alarms: [{ offset: 0 }] })
@@ -83,7 +83,7 @@ test('连上提醒事项：快速加「明天 8 点交报告」镜像进「画�
     expect(line).toMatch(/^- \[ \] 交报告 📅 2026-11-23 08:00 🆔 [a-z0-9]{6}$/)
     // 关掉开关：没写 🔔 的从提醒事项里拿掉
     const s2 = await calRem(run.page)
-    await s2.getByRole('switch', { name: '提醒所有带钟点的待办' }).click()
+    await s2.getByRole('switch', { name: '提醒所有带时间的待办' }).click()
     await run.page.keyboard.press('Escape')
     await expect.poll(() => mem(run).items.some((i) => i.title === '交报告'), { timeout: 15_000 }).toBe(false)
   } finally {

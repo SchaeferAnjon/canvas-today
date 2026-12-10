@@ -4,7 +4,7 @@
  * 卡没定时中间的清单、日历、四象限画出改完的样子（ai-preview.ts）；「收下」一次写进库（一次提交、能撤销），「不要」什么都不改。
  * 输入框是画布笔记同一个（@cn/ai-chat 的 AiInput，宿主 ai-host.tsx）：⌘V 贴图、拖图进来、「+」选图（最多 4 张），顶上一排缩略图、× 删一张，
  * 字和图一起粘时先贴字、下面一行「同时有一张图 · 改贴图片」；图随这一问交给 AI（照旧只回改动单）。
- * 输入框底行：谁来答 · 模型 · 想多久（画布今日自己画的，只管这一段，默认跟画布笔记设置里「AI 对话」那一行）。
+ * 输入框底行：AI 引擎 · 模型 · 推理强度（画布今日自己画的，只管这一段，默认跟画布笔记设置里「AI 对话」那一行）。
  * 不同对话能同时答：答着时点「+」、切到别的对话都不掐，那一问在原来那一段里答完（bug 一批 1125b）；回答正文按 Markdown 画（markdown.tsx）。
  */
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
@@ -27,6 +27,7 @@ import { Markdown } from './markdown'
 import { PlanCard } from './plan-card'
 import type { ActSay } from './ai-act'
 import { AnswerBar } from '@cn/ai-chat/answer-bar'
+import { SeenStrip } from '@cn/ai-chat/seen'
 
 const KEY = 'ct-ai-chat'
 const newId = () => `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`
@@ -416,7 +417,15 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
   const shownMsgs = msgs
   const lastAi = [...shownMsgs].reverse().find((m) => m.role === 'ai')
   return (
-    <div className="aim" data-part="AI 对话">
+    <div
+      className="aim"
+      data-part="AI 对话"
+      // 共用组件（「看得到」那一行、回答下面那排）的悬停提示写在 data-tip 上（画布笔记有提示层认它）；画布今日没有那一层，指上去时抄进 title，系统的提示照样出
+      onMouseOver={(e) => {
+        const el = (e.target as Element).closest<HTMLElement>('[data-tip]')
+        if (el && !el.title) el.title = el.dataset.tip ?? ''
+      }}
+    >
       <div className="aim-h">
         <button className="ttl" aria-label={t('chatList')} aria-expanded={menu === 'chats'} onClick={() => (setMenu(menu === 'chats' ? null : 'chats'), void window.ct.chatList().then(setList))}>
           <Ic n="comment-discussion" s={13} />
@@ -429,40 +438,21 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
         </button>
         {menu === 'chats' && <ChatMenu list={list} id={id} fresh={!msgs.length} today={today} onPick={(x) => (setMenu(null), setId(x))} onNew={newChat} />}
       </div>
-      <div className="aim-see">
-        {t('chatSee')}
-        <span className="chip" data-see="tasks" title={t('chatSeeTasksTip')}>
-          <i />
-          {t('chatSeeTasks', seen?.tasks ?? 0)}
-        </span>
-        {!!seen?.inbox && (
-          <span className="chip" data-see="inbox" title={t('chatSeeInboxTip')}>
-            <i />
-            {t('chatSeeInbox', seen.inbox)}
-          </span>
-        )}
-        <span className="chip" data-see="events" title={t('chatSeeEventsTip')}>
-          <i />
-          {seen?.cal ? t('chatSeeEvents', seen.events) : t('chatSeeNoCal')}
-        </span>
-        {info && info.mode !== 'none' && (
-          <span className="chip" data-see="vault" title={t('chatSeeVaultTip')}>
-            <i />
-            {t('chatSeeVault')}
-          </span>
-        )}
-        {info?.mode === 'omni' && (
-          <span className="chip" data-see="mac" title={t('chatSeeMacTip')}>
-            <i />
-            {t('chatSeeMac')}
-          </span>
-        )}
-      </div>
-      <div className="aim-can" title={can.tip} data-mode={info?.mode ?? 'none'}>
-        <Ic n="play" s={12} />
-        <span className="tx">{can.text}</span>
-      </div>
-      <div className="aim-line" />
+      {/* 「看得到」那一行（@cn/ai-chat SeenStrip，和画布笔记、ParaRead 同一个）：待办 · 几条 | 收件箱 | 日历 | 整个库 | 整台电脑 | 操作 */}
+      <SeenStrip
+        testid="ai-sees"
+        className="aim-see"
+        main={{ key: 'tasks', icon: 'checklist', label: t('chatSeeTasksName'), tail: ` · ${seen?.tasks ?? 0}`, full: t('chatSeeTasks', seen?.tasks ?? 0), sub: t('chatSeeTasksTip') }}
+        items={[
+          ...(seen?.inbox ? [{ key: 'inbox', icon: 'inbox', label: String(seen.inbox), full: t('chatSeeInbox', seen.inbox), sub: t('chatSeeInboxTip') }] : []),
+          seen?.cal
+            ? { key: 'events', icon: 'calendar', label: String(seen.events), full: t('chatSeeEvents', seen.events), sub: t('chatSeeEventsTip') }
+            : { key: 'events', icon: 'calendar', full: t('chatSeeNoCal') },
+          ...(info && info.mode !== 'none' ? [{ key: 'vault', icon: 'library', full: t('chatSeeVault'), sub: t('chatSeeVaultTip') }] : []),
+          ...(info?.mode === 'omni' ? [{ key: 'mac', icon: 'vm', full: t('chatSeeMac'), sub: t('chatSeeMacTip') }] : []),
+          { key: 'can', icon: 'cursor', full: can.text, sub: can.tip },
+        ]}
+      />
       {!shownMsgs.length ? (
         <div className="aim-empty">
           <EngineLogo id={pick?.engine} s={28} />

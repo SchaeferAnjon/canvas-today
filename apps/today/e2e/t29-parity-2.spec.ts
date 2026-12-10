@@ -32,7 +32,7 @@ test('U1 @ 点名清单：打「@小论」出候选，Tab 选成胶囊（回车�
     const menu = page.locator('.at-menu, [data-testid="at-menu"]').first()
     await expect(menu).toBeVisible()
     await expect(menu).toContainText('小论文计划')
-    await expect(menu).toContainText('写作 · 4条待办')
+    await expect(menu).toContainText('写作 · 4 条待办')
     await page.keyboard.press('Tab')
     await expect(ta).toHaveValue('把 @小论文计划 ')
     await expect(panel(page).locator('[data-testid="ai-input"] .mlayer.paint .mchip-in')).toHaveText('@小论文计划')
@@ -82,7 +82,7 @@ test('U3 对话菜单：正开着的新对话在最上面；「全部对话…�
     await say(page, '帮我把收件箱按优先级排好')
     await expect(panel(page).locator('.aim-a')).toHaveCount(1)
     await panel(page).getByRole('button', { name: '新对话' }).click()
-    await say(page, '明天太满了，帮我挪一挪')
+    await say(page, '明天太满了，帮我调整一下')
     await expect(panel(page).locator('.aim-a')).toHaveCount(1)
     await panel(page).getByRole('button', { name: '新对话' }).click()
     // 菜单：开着的新对话（还没问）勾着在最上面，下面两段
@@ -93,7 +93,7 @@ test('U3 对话菜单：正开着的新对话在最上面；「全部对话…�
     await m.getByRole('menuitem', { name: '全部对话…' }).click()
     await expect(m.getByTestId('ai-all-group')).toHaveCount(1)
     await expect(m.locator('.gh')).toContainText('今天')
-    await expect(m.locator('.gh')).toContainText('2段')
+    await expect(m.locator('.gh')).toContainText('2 段')
     await m.getByRole('searchbox', { name: '搜对话' }).fill('优先级')
     await expect(m.getByTestId('ai-chat-row')).toHaveCount(1)
     await m.getByRole('searchbox', { name: '搜对话' }).press('Enter')
@@ -160,12 +160,12 @@ test('U10 AI 动手改到待办：中间那一页四边亮、顶上「AI 正在�
     const bar = page.locator('main.center [data-testid="ai-actbar"]')
     await expect(bar).toContainText('AI 正在改你的待办', { timeout: 20_000 })
     await expect(page.locator('main.center [data-testid="ai-acting"]')).toBeVisible()
-    await expect(bar.getByRole('button', { name: /停下/ })).toBeVisible()
-    await expect(bar).toContainText('改好了 · 改了1个文件', { timeout: 20_000 })
+    await expect(bar.getByRole("button", { name: /停下|停止/ })).toBeVisible()
+    await expect(bar).toContainText('已完成 · 已修改 1 个文件', { timeout: 20_000 })
     expect(run.read('收件箱/待办.md')).toContain(TODO)
-    await bar.getByRole('button', { name: '撤回' }).click()
+    await bar.getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => run.read('收件箱/待办.md')).toBe(inbox)
-    await expect.poll(() => commits(run.vault)[0]).toBe('撤回AI：帮我记一条报税')
+    await expect.poll(() => commits(run.vault)[0]).toBe('撤销AI：帮我记一条报税')
     // 收起
     await expect(page.locator('main.center [data-part="AI 正在改"]')).toHaveCount(0, { timeout: 5000 })
   } finally {
@@ -193,7 +193,7 @@ test('U11 ⇧⌘F 在这一格里找：中间清单里找、几处、↵ 下一�
     await expect(bar.getByTestId('find-count')).toHaveText(`1/${total}`)
     // 没有的
     await bar.getByRole('textbox').fill('没有这种字xyz')
-    await expect(bar.getByTestId('find-note')).toHaveText('没找到 · 到全库找 ⌘K')
+    await expect(bar.getByTestId('find-note')).toHaveText('未找到 · 在全库中搜索 ⌘K')
     await page.keyboard.press('Escape')
     await expect(bar).toHaveCount(0)
     // 右栏 AI 对话

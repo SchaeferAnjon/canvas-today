@@ -196,7 +196,7 @@ test(`D 从全库挑加没日子的 · ${SKIN}`, async () => {
     await page.mouse.move(5, 5)
     await grp.scrollIntoViewIfNeeded()
     await shot(page, `d-1-open-${SKIN}`)
-    await grp.getByRole('button', { name: '再看2条' }).click()
+    await grp.getByRole('button', { name: '再显示 2 条' }).click()
     await page.mouse.move(5, 5)
     await page.locator('.pmain').evaluate((el) => el.scrollTo({ top: el.scrollHeight }))
     await shot(page, `d-2-more-${SKIN}`)

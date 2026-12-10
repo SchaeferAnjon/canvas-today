@@ -35,16 +35,16 @@ test('导入 VS Code 主题：存进画布笔记的 themes/、马上用上、多
     await expect(s.getByRole('heading', { name: /首页样式/ })).toHaveCount(0)
     await expect(s.getByRole('radio', { name: '从电脑选' })).toHaveCount(0)
     await expect(s.getByRole('radiogroup', { name: '窗口背景' }).getByRole('radio')).toHaveText(['主题渐变', '纯色', '极光照片', '冰洞照片'])
-    await expect(s.getByText('导入的VS Code主题')).toHaveCount(0)
+    await expect(s.getByText('导入的 VS Code 主题')).toHaveCount(0)
 
     // 样子同画布笔记：导入按钮 30 高圆头、跟着系统那一行一块浅底
-    const btn = s.getByRole('button', { name: '导入VS Code主题…' })
+    const btn = s.getByRole('button', { name: '导入 VS Code 主题…' })
     expect(await btn.evaluate((b) => [getComputedStyle(b).height, getComputedStyle(b).borderRadius])).toEqual(['30px', '999px'])
     expect(await s.locator('[data-row="follow"]').evaluate((e) => [getComputedStyle(e).padding, getComputedStyle(e).borderRadius])).toEqual(['10px 12px', '12px'])
 
     await btn.click()
     await expect(s.getByTestId('settings-toast')).toHaveText('导入了「Monokai」，已经用上')
-    await expect(s.getByText('导入的VS Code主题')).toBeVisible()
+    await expect(s.getByText('导入的 VS Code 主题')).toBeVisible()
     const card = s.locator('[data-skin-card="vsc-monokai"]')
     await expect(card).toHaveAttribute('aria-checked', 'true')
     await expect(page.locator('html')).toHaveAttribute('data-skin', 'vsc-monokai')
@@ -53,7 +53,7 @@ test('导入 VS Code 主题：存进画布笔记的 themes/、马上用上、多
     // 存在画布笔记的设置目录 themes/（两个软件一份），不进库
     expect(readdirSync(join(root, 'notes-data', 'themes'))).toEqual(['vsc-monokai.json'])
     expect(existsSync(join(root, 'user-data', 'themes'))).toBe(false)
-    await expect(card).toHaveAttribute('aria-description', '导入的VS Code主题 · monokai-color-theme.json')
+    await expect(card).toHaveAttribute('aria-description', '导入的 VS Code 主题 · monokai-color-theme.json')
 
     // 跟着系统换浅深：右边多白天用、夜里用两个下拉，夜里用里有 Monokai
     await s.getByRole('switch', { name: '跟着系统换浅深' }).click()
@@ -64,10 +64,10 @@ test('导入 VS Code 主题：存进画布笔记的 themes/、马上用上、多
 
     // 删掉：卡片上的垃圾桶
     await card.hover()
-    await s.getByRole('button', { name: '删掉 Monokai' }).click()
-    await expect(s.getByTestId('settings-toast')).toHaveText('删掉了「Monokai」')
+    await s.getByRole('button', { name: '删除 Monokai' }).click()
+    await expect(s.getByTestId('settings-toast')).toHaveText('已删除「Monokai」')
     await expect(s.locator('[data-skin-card="vsc-monokai"]')).toHaveCount(0)
-    await expect(s.getByText('导入的VS Code主题')).toHaveCount(0)
+    await expect(s.getByText('导入的 VS Code 主题')).toHaveCount(0)
     expect(readdirSync(join(root, 'notes-data', 'themes'))).toEqual([])
     await expect(page.locator('html')).not.toHaveAttribute('data-skin', 'vsc-monokai')
   } finally {
@@ -95,7 +95,7 @@ test('画布笔记那边导入的主题画布今日也有；「和画布笔记�
     await expect.poll(() => winVar(page)).toBe('#002b36')
     await expect(s.locator('[data-row="followNotes"]')).toContainText('现在：Solarized Dark · A 照 VS Code')
     // 跟着画布笔记时，主题这些都不出（跟着画布笔记的设置）
-    await expect(s.getByRole('button', { name: '导入VS Code主题…' })).toHaveCount(0)
+    await expect(s.getByRole('button', { name: '导入 VS Code 主题…' })).toHaveCount(0)
   } finally {
     await run.close()
   }

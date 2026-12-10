@@ -47,8 +47,8 @@ export async function habitEdit(v: TaskVault, op: HabitOp, today: string): Promi
     }
     if (!isHabitPath(op.path)) return { ok: false, reason: 'failed', message: `不是习惯：${op.path}` }
     const name = nameOf(op.path)
-    if (op.op === 'rule' && !parseRepeat(op.rule)) return { ok: false, reason: 'failed', message: `认不出重复：${op.rule}` }
-    const say =
+    if (op.op === 'rule' && !parseRepeat(op.rule)) return { ok: false, reason: 'failed', message: `无法识别重复规则：${op.rule}` }
+    const say = // ui-text-keep：提交说明（Git 历史）
       op.op === 'check' ? (op.on ? `「${name}」打卡 ${op.date}` : `「${name}」取消 ${op.date} 的打卡`) : op.op === 'rule' ? `「${name}」改成${op.rule}` : `删掉习惯「${name}」`
     const paths = op.op === 'check' && op.on ? [op.path, ATTR] : [op.path]
     const r = await v.change(paths, '画布今日：' + say, (now) => {

@@ -122,7 +122,7 @@ describe('AI 对话：杂项', () => {
     expect(chatTitle('①②③照这三张截图排作业')).toBe('照这三张截图排作业')
   })
   it('⌘K 里像要排日程的话', () => {
-    for (const s of ['把这周的作业排好', '明天太满了，帮我挪一挪', '收件箱按优先级', 'Reschedule my week', 'Prioritize the inbox']) expect(looksLikePlan(s)).toBe(true)
+    for (const s of ['把这周的作业排好', '明天太满了，帮我调整一下', '收件箱按优先级', 'Reschedule my week', 'Prioritize the inbox']) expect(looksLikePlan(s)).toBe(true)
     for (const s of ['买牛奶', '交房租 明天 15:00', 'milk']) expect(looksLikePlan(s)).toBe(false)
   })
   it('交给 AI 看的：近两周没做完的、过期的、收件箱里没日子的最上层；做完的、两周以后的、别处没日子的不算', () => {

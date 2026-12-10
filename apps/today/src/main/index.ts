@@ -535,7 +535,7 @@ function habitOp(x: unknown): HabitOp {
 }
 
 function needVault(): TaskVault {
-  if (!vault) throw new Error('还没有打开库')
+  if (!vault) throw new Error('尚未打开库')
   return vault
 }
 
@@ -871,7 +871,7 @@ function registerIpc() {
     const v = needVault()
     const { msgs } = chats.load(v.root, cid)
     const m = msgs.find((x) => x.id === msgId)
-    if (!m?.commit || m.commit.reverted) throw new Error('这一轮的改动找不到了')
+    if (!m?.commit || m.commit.reverted) throw new Error('找不到这一轮的改动')
     try {
       const hash = await agent.revert(m.commit.hash)
       m.commit = { ...m.commit, reverted: hash }
@@ -922,7 +922,7 @@ function registerIpc() {
     if (r.canceled) return []
     return chats.pasted.addFiles(r.filePaths, n, (raw, file) => {
       const img = nativeImage.createFromBuffer(Buffer.from(raw))
-      if (img.isEmpty()) throw new Error(zh ? `「${file}」读不出来，换一张 PNG 或 JPEG` : `Can’t read “${file}”, try a PNG or JPEG`)
+      if (img.isEmpty()) throw new Error(zh ? `无法读取「${file}」，请换一张 PNG 或 JPEG` : `Can’t read “${file}”, try a PNG or JPEG`)
       return img.toPNG()
     })
   })
@@ -1048,7 +1048,7 @@ function registerIpc() {
   const setPlan = (v: TaskVault, cid: string, msgId: unknown, f: (p: ChatPlan) => ChatPlan) => {
     const { msgs } = chats.load(v.root, cid)
     const m = msgs.find((x) => x.id === msgId)
-    if (!m?.plan) throw new Error('这张改动卡找不到了')
+    if (!m?.plan) throw new Error('找不到这张改动卡')
     m.plan = f(m.plan)
     chats.save(v.root, cid, msgs)
     return msgs
@@ -1059,7 +1059,7 @@ function registerIpc() {
     const v = needVault()
     const { msgs, title } = chats.load(v.root, cid)
     const m: TodayMsg | undefined = msgs.find((x) => x.id === msgId)
-    if (!m?.plan || m.plan.state !== 'open') throw new Error('这张改动卡找不到了')
+    if (!m?.plan || m.plan.state !== 'open') throw new Error('找不到这张改动卡')
     const picked = m.plan.changes.filter((_, i) => (on as number[]).includes(i))
     if (!picked.length) return { ok: false, reason: 'failed', message: '一条都没勾' }
     const r = await applyPlan(v, picked, title || '画布今日的 AI 对话', today())
@@ -1079,7 +1079,7 @@ function registerIpc() {
       const t = needVault()
         .snapshot()
         .tasks.find((x) => x.key === k)
-      if (!t) throw new Error('这一条找不到了')
+      if (!t) throw new Error('找不到这一条')
       return focusTaskOf(t)
     }
     if (o.op === 'start') focus!.start(o.key === undefined ? undefined : byKey(o.key))
@@ -1166,7 +1166,7 @@ function registerIpc() {
 
   // ---------- 系统日历（只读） ----------
   const day = (v: unknown) => {
-    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('日子的参数不对')
+    if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('日期参数有误')
     return v
   }
   ipcMain.handle('ct:calState', () => calendar!.state())

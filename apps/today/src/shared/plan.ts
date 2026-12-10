@@ -145,6 +145,7 @@ export function trayLine(lang: Lang, ts: readonly TaskView[], today: ISODate, no
 }
 
 /** 估时怎么说：「30分」「1时」「1时30分」（界面上的，不写进文件） */
+// ui-text-keep-start：时长标签「1时30分」「4小时45分」中文紧排（DESIGN.md「字体」，画布今日排一天那几处窄）
 export function estLabel(lang: Lang, n: number): string {
   const h = Math.floor(n / 60)
   const m = n % 60
@@ -158,6 +159,7 @@ export function spanLabel(lang: Lang, n: number): string {
   if (lang === 'zh') return h ? `${h}小时${m ? `${m}分` : ''}` : `${m}分钟`
   return h ? `${h} h${m ? ` ${m} min` : ''}` : `${m} min`
 }
+// ui-text-keep-end
 
 // ---------- 收工：写进日记 ----------
 

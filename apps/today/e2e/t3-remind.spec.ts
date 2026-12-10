@@ -31,7 +31,7 @@ test('详情里改提醒「准时」→ 到点弹通知 → 推迟 10 分钟写�
     await expect.poll(async () => (await notifs(run)).length, { timeout: 10_000 }).toBe(1)
     expect((await notifs(run))[0]).toMatchObject({ title: '交论文初稿', body: '今天 15:00 到期 · 小论文计划', actions: ['勾掉', '10 分钟后', '1 小时后', '明天', '打开笔记'], key: id, due: '2026-11-23T15:00', at: '2026-11-23T15:00' })
     await act(run, 0, '10m')
-    await expect(page.locator('.toast')).toContainText('推迟到今天 15:10再提醒')
+    await expect(page.locator('.toast')).toContainText('推迟到今天 15:10提醒')
     await expect(page.locator('.toast')).toContainText(`${LOG} 加了一行「推迟」`)
     await expect.poll(() => logLines(run).length).toBe(2)
     const lines = logLines(run)

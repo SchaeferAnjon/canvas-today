@@ -236,7 +236,7 @@ export type AiSchedAccept = { ok: true; undo: string; n: number } | { ok: false;
 
 // ---------- 右栏 AI 对话（main/ai-chat.ts、shared/ai-chat.ts） ----------
 
-/** 输入框底行谁来答那一列的一家 */
+/** 输入框底行 AI 引擎那一列的一家 */
 export interface ChatEngineInfo {
   id: EngineId
   label: string
@@ -493,7 +493,7 @@ export interface CtApi {
   aiKeys(): Promise<{ id: ApiId; tail: string | null; notes: boolean }[]>
   /** 不用了：删掉画布今日自己存的那一份（画布笔记那份不动） */
   aiKeyDrop(id: ApiId): Promise<void>
-  /** 右栏 AI 对话：用哪家、看得到什么；对话列表；读一段；问一句（job 给 aiCancel 停下）；改动卡收下 / 不要 / 撤销了；这一段换家、模型、想多久（null 回到跟设置） */
+  /** 右栏 AI 对话：用哪家、看得到什么；对话列表；读一段；问一句（job 给 aiCancel 停下）；改动卡收下 / 不要 / 撤销了；这一段换家、模型、推理强度（null 回到跟设置） */
   chatInfo(id: string): Promise<ChatInfoState>
   /** 画布笔记设置里「AI 对话」那一家（右图标栏 AI 一格画它的标志） */
   chatDefault(): Promise<AiInfo>

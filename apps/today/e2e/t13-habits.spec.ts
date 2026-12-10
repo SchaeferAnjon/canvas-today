@@ -26,7 +26,7 @@ test('习惯：最近七天、连续几次；今天打卡写一行、撤销回�
     await expect(rows).toHaveCount(3)
     await expect(rows.locator('.hn b')).toHaveText(['背 30 个单词', '跑步 3 公里', '早睡'])
     const bei = page.locator(`.hab[data-habit="${BEI}"]`)
-    await expect(bei.locator('.hn span')).toHaveText('每天 · 连续2次 · 习惯/背 30 个单词.md')
+    await expect(bei.locator('.hn span')).toHaveText('每天 · 连续 2 次 · 习惯/背 30 个单词.md')
     // 前六天（周一到周六）：周四没打
     await expect(bei.locator('.days button')).toHaveText(['一', '二', '三', '四', '五', '六'])
     expect(await bei.locator('.days button').evaluateAll((bs) => bs.map((b) => b.className))).toEqual(['y', 'y', 'y', 'x', 'y', 'y'])
@@ -41,8 +41,8 @@ test('习惯：最近七天、连续几次；今天打卡写一行、撤销回�
       ['', ''],
     ])
     await expect(run3.locator('.hrest')).toHaveText('休')
-    await expect(run3.locator('.hn span')).toHaveText('每周一、三、五 · 连续3次 · 习惯/跑步 3 公里.md')
-    await expect(page.locator('.store')).toHaveText('每个习惯一篇 md，一天一行「- 2026-11-22 ✓」；两台同一天都打卡时两行都留（union 合并），读的时候按日子去重。')
+    await expect(run3.locator('.hn span')).toHaveText('每周一、三、五 · 连续 3 次 · 习惯/跑步 3 公里.md')
+    await expect(page.locator('.store')).toHaveText('每个习惯一篇 md，一天一行「- 2026-11-22 ✓」；两台设备同一天都打卡时两行都保留（union 合并），读取时按日期去重。')
 
     // 今天打卡
     const before = run.read(BEI)
@@ -51,14 +51,14 @@ test('习惯：最近七天、连续几次；今天打卡写一行、撤销回�
     await expect(page.locator('.toast')).toContainText('习惯/背 30 个单词.md 末尾加了一行：- 2026-11-22 ✓')
     await expect.poll(() => run.read(BEI)).toBe(before + '- 2026-11-22 ✓\n')
     await expect(bei.locator('.hcheck')).toHaveAttribute('aria-pressed', 'true')
-    await expect(bei.locator('.hn span')).toHaveText('每天 · 连续3次 · 习惯/背 30 个单词.md')
+    await expect(bei.locator('.hn span')).toHaveText('每天 · 连续 3 次 · 习惯/背 30 个单词.md')
     await expect.poll(() => run.read('.gitattributes')).toBe('习惯/*.md merge=union\n')
     await expect.poll(() => commits(run.vault)[0]).toBe('画布今日：「背 30 个单词」打卡 2026-11-22')
     // git 认 union 合并
     expect(execFileSync('git', ['-C', run.vault, 'check-attr', 'merge', '--', BEI], { encoding: 'utf8' }).trim()).toBe(`${BEI}: merge: union`)
 
     // 撤销：回到原来的字节，.gitattributes 也拿掉
-    await page.locator('.toast').getByRole('button', { name: '撤回' }).click()
+    await page.locator('.toast').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => run.read(BEI)).toBe(before)
     await expect.poll(() => existsSync(join(run.vault, '.gitattributes'))).toBe(false)
     await expect(bei.locator('.hcheck')).toHaveAttribute('aria-pressed', 'false')
@@ -68,7 +68,7 @@ test('习惯：最近七天、连续几次；今天打卡写一行、撤销回�
     await expect(page.locator('.toast')).toContainText('「背 30 个单词」11月19日补了打卡')
     await expect.poll(() => run.read(BEI)).toBe(before + '- 2026-11-19 ✓\n')
     await expect(bei.locator('.days button').nth(3)).toHaveClass('y')
-    await expect(bei.locator('.hn span')).toHaveText('每天 · 连续6次 · 习惯/背 30 个单词.md')
+    await expect(bei.locator('.hn span')).toHaveText('每天 · 连续 6 次 · 习惯/背 30 个单词.md')
     // 再点一次：取消那一天的
     await bei.locator('.days button').nth(3).click()
     await expect(page.locator('.toast')).toContainText('「背 30 个单词」取消了11月19日的打卡')
@@ -87,9 +87,9 @@ test('习惯：加一个（工作日，今天周日是「休」）；右键改�
     await page.keyboard.press('Meta+k')
     await page.locator('.pal input').fill('习惯')
     // 打了字第一行是「加一条「习惯」」（还有一行「问AI：习惯」），点「去哪」那一组里的「习惯」
-    await page.locator('.pal .pr').filter({ hasNotText: '加一条' }).filter({ hasNotText: '问AI' }).filter({ hasText: '习惯' }).click()
+    await page.locator('.pal .pr').filter({ hasNotText: '新建待办' }).filter({ hasNotText: '问 AI' }).filter({ hasText: '习惯' }).click()
     await expect(page.locator('.vhead h1')).toHaveText('习惯')
-    const add = page.getByLabel('加一个习惯，回车')
+    const add = page.getByLabel('新建习惯，按 ↵')
     await add.click()
     await page.getByLabel('多久一次').selectOption('工作日')
     await page.keyboard.type('早起')
@@ -122,10 +122,10 @@ test('习惯：加一个（工作日，今天周日是「休」）；右键改�
     // 删除再撤销
     await zao.click({ button: 'right' })
     await pickMenu(run, '删除')
-    await expect(page.locator('.toast')).toContainText('删掉了习惯「早起」')
+    await expect(page.locator('.toast')).toContainText('已删除习惯「早起」')
     await expect.poll(() => existsSync(join(run.vault, '习惯/早起.md'))).toBe(false)
     await expect(zao).toHaveCount(0)
-    await page.locator('.toast').getByRole('button', { name: '撤回' }).click()
+    await page.locator('.toast').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => existsSync(join(run.vault, '习惯/早起.md'))).toBe(true)
     await expect(zao).toHaveCount(1)
 
@@ -139,7 +139,7 @@ test('习惯：加一个（工作日，今天周日是「休」）；右键改�
     // 外面（另一台设备、Git 拉下来）在早睡末尾加了今天的一行：界面跟着打上勾
     run.write('习惯/早睡.md', readFileSync(join(run.vault, '习惯/早睡.md'), 'utf8') + '- 2026-11-22 ✓\n')
     await expect(page.locator('.hab[data-habit="习惯/早睡.md"] .hcheck')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('.hab[data-habit="习惯/早睡.md"] .hn span')).toHaveText('每天 · 连续2次 · 习惯/早睡.md')
+    await expect(page.locator('.hab[data-habit="习惯/早睡.md"] .hn span')).toHaveText('每天 · 连续 2 次 · 习惯/早睡.md')
   } finally {
     await run.close()
   }

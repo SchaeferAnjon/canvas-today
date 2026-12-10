@@ -7,7 +7,7 @@
 import { expect, test } from '@playwright/test'
 import { launch, nav, row } from './app'
 
-const picker = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: '定日子和时间' })
+const picker = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: /设置日期和时间/ })
 
 test('快速加一条：打 @ 选明天插进输入框、回车加上；⌥⌘T 选钟点；本地认不出的问 AI，回车照它加', async () => {
   const run = await launch({ env: { CT_AI_FAKE: '1', CT_AI_FAKE_MS: '300' } })
@@ -28,7 +28,7 @@ test('快速加一条：打 @ 选明天插进输入框、回车加上；⌥⌘T 
     // ⌥⌘T：再弹，选钟点，插进去的那一截换成新的
     await page.keyboard.press('Alt+Meta+KeyT')
     await expect(picker(page)).toBeVisible()
-    await picker(page).getByRole('combobox', { name: '钟点' }).selectOption('09:00')
+    await picker(page).getByRole('combobox', { name: /^(钟点|时间)$/ }).selectOption('09:00')
     await expect(qa).toHaveValue('交周报 明天 09:00')
     await page.keyboard.press('Escape')
     await expect(picker(page)).toHaveCount(0)
@@ -58,7 +58,7 @@ test('任务行：点日子那一格弹选择器改钟点，关上说一句、�
     await expect(picker(page)).toBeVisible()
     // 点日子那一格不是选中这一行（右边详情还是「点一条看详情」）
     await expect(page.locator('[data-part="详情"] .dtitle input')).toHaveCount(0)
-    await picker(page).getByRole('combobox', { name: '钟点' }).selectOption('15:00')
+    await picker(page).getByRole('combobox', { name: /^(钟点|时间)$/ }).selectOption('15:00')
     await expect.poll(() => run.read('写作/小论文计划.md')).toContain('- [ ] 补实验图 📅 2026-11-25 15:00 🔼\n')
     await picker(page).getByRole('combobox', { name: '提醒' }).selectOption('提前1小时')
     await expect.poll(() => run.read('写作/小论文计划.md')).toMatch(/- \[ \] 补实验图 📅 2026-11-25 15:00 🔔 提前1小时 🔼 🆔 [a-z0-9]{6}\n/)
@@ -66,13 +66,13 @@ test('任务行：点日子那一格弹选择器改钟点，关上说一句、�
     await expect(picker(page)).toHaveCount(0)
     const toast = page.locator('.toast')
     await expect(toast).toContainText('补实验图')
-    await toast.getByRole('button', { name: '撤回' }).click()
+    await toast.getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => run.read('写作/小论文计划.md')).toBe(before)
 
     // 详情「其他…」：清掉
     await row(page, '补实验图').click()
     const d = page.locator('[data-part="详情"]')
-    await d.getByRole('button', { name: '选别的日子' }).click()
+    await d.getByRole('button', { name: '选择其他日期' }).click()
     await expect(picker(page)).toBeVisible()
     await picker(page).getByRole('button', { name: '清掉' }).click()
     await expect(picker(page)).toHaveCount(0)

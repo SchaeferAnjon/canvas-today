@@ -10,7 +10,7 @@ import { launch, LOOK, nav, row } from './app'
 const DIR = process.env.CT_SHOTS_WHEN
 test.skip(!DIR, 'CT_SHOTS_WHEN=<目录> 才截')
 
-const picker = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: '定日子和时间' })
+const picker = (page: import('@playwright/test').Page) => page.getByRole('dialog', { name: /设置日期和时间/ })
 
 for (const skin of ['sky', 'petrol'] as const) {
   test(`画布今日写时间（${skin}）`, async () => {

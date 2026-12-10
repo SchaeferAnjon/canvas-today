@@ -93,7 +93,7 @@ export interface TodaySettings {
   /** 设置 › 快捷键里改过的键（shared/keymap.ts）：命令 → 键，null 是清掉了；没有的照默认 */
   keys?: KeyOverrides
   /**
-   * 设置 › AI 里画布今日自己选的（对标清单 U4）：右栏 AI 对话（chat）、拆成小步和排时间这些小活（quick）各用哪一家、模型、想多久；
+   * 设置 › AI 里画布今日自己选的（对标清单 U4）：右栏 AI 对话（chat）、拆成小步和排时间这些小活（quick）各用哪一家、模型、推理强度；
    * 没有的那一样跟画布笔记 设置 › AI 的同一行（没装画布笔记时是默认那家）
    */
   aiOwn?: { chat?: AiPick; quick?: AiPick }

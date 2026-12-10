@@ -1,11 +1,4 @@
-/* 右栏 AI 的全能模式（ai-omni.tsx）：头上「能动手」、步骤行、这一轮的改动（开关是 @cn/ai-chat AiInput 的 omni，样式在 composer.css） */
-
-/* ---------- 头上「能动手：…」：窄了一行省略（胶囊本身在 today.css .aim-can） ---------- */
-.aim-can .tx {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
+/* 右栏 AI 的全能模式（ai-omni.tsx）：步骤行、这一轮的改动（开关是 @cn/ai-chat AiInput 的 omni，样式在 composer.css；头上「操作」那颗在「看得到」那一行） */
 
 /* ---------- AI 做的每一步：@cn/ai-chat 的 StepRow（它的样式挂在 .am 下面），一行 24 高 ---------- */
 .aim .ct-steps {

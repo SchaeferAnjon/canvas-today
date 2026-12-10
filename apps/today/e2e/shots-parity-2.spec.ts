@@ -72,7 +72,7 @@ test('3 对话菜单', async () => {
   const { page } = run
   try {
     await openAi(page)
-    for (const q of ['帮我把收件箱按优先级排好', '明天太满了，帮我挪一挪', '把论文初稿拆成几步']) {
+    for (const q of ['帮我把收件箱按优先级排好', '明天太满了，帮我调整一下', '把论文初稿拆成几步']) {
       await say(page, q)
       await panel(page).locator('.aim-a').last().locator('.who').waitFor()
       await page.waitForTimeout(500)
@@ -126,10 +126,10 @@ test('5 AI 动手亮边', async () => {
     await openAi(page)
     await say(page, '帮我记一条报税')
     const bar = page.locator('main.center [data-testid="ai-actbar"]')
-    await bar.getByRole('button', { name: /停下/ }).waitFor({ timeout: 20_000 })
+    await bar.getByRole('button', { name: /停止/ }).waitFor({ timeout: 20_000 })
     await page.waitForTimeout(450)
     await page.screenshot({ path: file('5-act-run') })
-    await bar.filter({ hasText: '改好了' }).waitFor({ timeout: 20_000 })
+    await bar.filter({ hasText: '已完成' }).waitFor({ timeout: 20_000 })
     await page.waitForTimeout(150)
     await page.screenshot({ path: file('5b-act-done') })
   } finally {

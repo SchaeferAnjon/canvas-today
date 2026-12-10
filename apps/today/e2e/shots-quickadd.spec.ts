@@ -38,7 +38,7 @@ for (const tone of ['light', 'dark'] as const) {
     try {
       await press(run)
       const qp = await quickPage(run)
-      const box = qp.getByLabel('快速加一条')
+      const box = qp.getByLabel('快速新建待办')
       await save(run, '/quick.html', `quick-empty-${tone}`)
       await box.pressSequentially('明天下午三点 交实验报告 提前1小时提醒 #小论文计划 !高')
       await expect(qp.locator('.qdest b')).toHaveText('《小论文计划》')

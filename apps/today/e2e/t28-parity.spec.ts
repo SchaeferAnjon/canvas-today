@@ -25,16 +25,16 @@ async function dropOn(page: Page, sel: string, data: Record<string, string>) {
   )
 }
 
-test('U12 打勾：原处留一行「已完成 · 撤回」，点撤回文件回到原样；不点 2 秒后从「今天」拿掉，只在「已完成」里', async () => {
+test('U12 打勾：原处留一行「已完成 · 撤销」，点撤回文件回到原样；不点 2 秒后从「今天」拿掉，只在「已完成」里', async () => {
   const run = await launch()
   const { page } = run
   try {
     const before = run.read('收件箱/待办.md')
     await row(page, '取快递').locator('.cb').click()
     const just = page.locator('.center .row.just', { hasText: '取快递' })
-    await expect(just).toContainText('已完成 · 撤回')
+    await expect(just).toContainText('已完成 · 撤销')
     await expect.poll(() => run.read('收件箱/待办.md')).toContain('- [x] 取快递 📅 2026-11-22 ✅ 2026-11-22')
-    await just.getByRole('button', { name: '撤回' }).click()
+    await just.getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => run.read('收件箱/待办.md')).toBe(before)
     await expect(page.locator('.center .row:not(.just)', { hasText: '取快递' })).toBeVisible()
     // 再勾一次，不点：2 秒后没了，「今天」里也没有「今天勾掉的」那组
@@ -85,19 +85,19 @@ test('U5 快捷键：搜索换成 ⌥⌘P 当场生效、菜单跟着换；撞�
     await dlg(page).getByRole('button', { name: '快捷键', exact: true }).click()
     await expect(dlg(page).getByRole('heading', { name: '快捷键' })).toBeVisible()
     // 每条命令一行，没有默认键的写「没有」
-    await expect(dlg(page).getByRole('button', { name: '改 搜索、加一条 的快捷键' })).toHaveText('⌘K')
+    await expect(dlg(page).getByRole('button', { name: '改 搜索或新建待办 的快捷键' })).toHaveText('⌘K')
     await expect(dlg(page).getByRole('button', { name: '改 排一天 的快捷键' })).toHaveText('没有')
     await expect(dlg(page).locator('[data-row="k-undo"] .sa-keyb.fixed')).toHaveText('⌘Z')
     // 录键时 esc 取消，设置不关
-    await dlg(page).getByRole('button', { name: '改 搜索、加一条 的快捷键' }).click()
-    await expect(dlg(page).getByRole('button', { name: '改 搜索、加一条 的快捷键' })).toHaveText('按新的组合键…')
+    await dlg(page).getByRole('button', { name: '改 搜索或新建待办 的快捷键' }).click()
+    await expect(dlg(page).getByRole('button', { name: '改 搜索或新建待办 的快捷键' })).toHaveText('按新的组合键…')
     await page.keyboard.press('Escape')
-    await expect(dlg(page).getByRole('button', { name: '改 搜索、加一条 的快捷键' })).toHaveText('⌘K')
+    await expect(dlg(page).getByRole('button', { name: '改 搜索或新建待办 的快捷键' })).toHaveText('⌘K')
     // 换成 ⌥⌘P
-    await dlg(page).getByRole('button', { name: '改 搜索、加一条 的快捷键' }).click()
+    await dlg(page).getByRole('button', { name: '改 搜索或新建待办 的快捷键' }).click()
     await page.keyboard.press('Alt+Meta+p')
-    await expect(dlg(page).getByRole('button', { name: '改 搜索、加一条 的快捷键' })).toHaveText('⌥⌘P')
-    await expect(page.getByTestId('settings-toast')).toContainText('「搜索、加一条」换成 ⌥⌘P')
+    await expect(dlg(page).getByRole('button', { name: '改 搜索或新建待办 的快捷键' })).toHaveText('⌥⌘P')
+    await expect(page.getByTestId('settings-toast')).toContainText('「搜索或新建待办」换成 ⌥⌘P')
     await expect.poll(() => JSON.parse(run.read('../user-data/settings.json')).keys).toEqual({ search: '⌥⌘P' })
     // 菜单「编辑 › 搜索、加一条…」的键跟着换
     const accel = () => app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.flatMap((m) => m.submenu?.items ?? []).find((i) => i.label === '搜索、加一条…')?.accelerator ?? null)
@@ -119,7 +119,7 @@ test('U5 快捷键：搜索换成 ⌥⌘P 当场生效、菜单跟着换；撞�
     await expect(dlg(page).locator('.sa-row')).toHaveCount(1)
     await dlg(page).getByRole('textbox', { name: '搜快捷键' }).fill('')
     // 关上设置，真按：⌘K 不再开搜索，⌥⌘P 开；⌘, 去排一天
-    await dlg(page).getByRole('button', { name: '关上设置' }).click()
+    await dlg(page).getByRole('button', { name: '关闭', exact: true }).click()
     await page.keyboard.press('Meta+k')
     await page.waitForTimeout(200)
     await expect(page.locator('.pal')).toHaveCount(0)
@@ -132,15 +132,15 @@ test('U5 快捷键：搜索换成 ⌥⌘P 当场生效、菜单跟着换；撞�
     // 回到默认
     await page.locator('.abar.l .ab[data-k="settings"]').click()
     await dlg(page).getByRole('button', { name: '快捷键', exact: true }).click()
-    await dlg(page).getByRole('button', { name: '搜索、加一条 回到默认' }).click()
-    await expect(dlg(page).getByRole('button', { name: '改 搜索、加一条 的快捷键' })).toHaveText('⌘K')
+    await dlg(page).getByRole('button', { name: '搜索或新建待办 回到默认' }).click()
+    await expect(dlg(page).getByRole('button', { name: '改 搜索或新建待办 的快捷键' })).toHaveText('⌘K')
     await dlg(page).getByRole('button', { name: '设置 回到默认' }).click()
     await expect(dlg(page).getByRole('button', { name: '改 设置 的快捷键' })).toHaveText('⌘,')
     // 一般页的快速加一条撞了软件里的键：照现在谁用着说
     await dlg(page).getByRole('button', { name: '一般' }).click()
-    await dlg(page).getByRole('button', { name: '改快速加一条的快捷键' }).click()
+    await dlg(page).getByRole('button', { name: '更改快速新建待办的快捷键' }).click()
     await page.keyboard.press('Meta+\\')
-    await expect(dlg(page).locator('[data-row="quickKey"]').getByRole('alert')).toHaveText('⌘\\ 已经给了「收起 / 展开左栏」，换一个')
+    await expect(dlg(page).locator('[data-row="quickKey"]').getByRole('alert')).toHaveText('⌘\\ 已经给了「显示 / 隐藏左栏」，换一个')
   } finally {
     await run.close()
   }
@@ -155,7 +155,7 @@ test('U6 设置搜索：打「提醒」侧栏换成搜到的几项，回车翻�
     await box.fill('提醒')
     const res = dlg(page).getByRole('list', { name: '搜到的设置' })
     await expect(res).toBeVisible()
-    await expect(res.locator('.sa-rrow').first()).toContainText('提醒所有带钟点的待办')
+    await expect(res.locator('.sa-rrow').first()).toContainText('提醒所有带时间的待办')
     await expect(res.locator('.sa-rrow').first()).toContainText('日历和提醒事项 › 到点提醒')
     await box.press('Enter')
     await expect(dlg(page).getByRole('heading', { name: '日历和提醒事项' })).toBeVisible()
@@ -167,7 +167,7 @@ test('U6 设置搜索：打「提醒」侧栏换成搜到的几项，回车翻�
     await expect(dlg(page).locator('[data-row="k-search"]')).toHaveClass(/sa-flash/)
     // 没有的：给几个试试
     await box.fill('没有这种xyz')
-    await expect(dlg(page).locator('.sa-rempty')).toContainText('没找到「没有这种xyz」。')
+    await expect(dlg(page).locator('.sa-rempty')).toContainText('未找到「没有这种xyz」。')
     await dlg(page).locator('.sa-rempty').getByRole('button', { name: '主题' }).click()
     await expect(box).toHaveValue('主题')
     // esc 先清空，再按一次才关设置
@@ -189,7 +189,7 @@ test('U8 ⌘ 悬停：弹出这一条在笔记里的上下文，那一行亮着�
     const pk = page.locator('.pk')
     await expect(pk).toBeVisible()
     await expect(pk.locator('.pk-t')).toHaveText('小论文计划')
-    await expect(pk.locator('.pk-sub')).toContainText('写作 · 第7行')
+    await expect(pk.locator('.pk-sub')).toContainText('写作 · 第 7 行')
     await expect(pk.locator('.pk-l.hit')).toContainText('读完三篇相关论文')
     // 开头的「# 小论文计划」不再画一遍（头上有笔记名），正文从下面那句起
     await expect(pk.locator('.pk-l.h1')).toHaveCount(0)
@@ -230,7 +230,7 @@ test('U8 ⌘ 悬停：弹出这一条在笔记里的上下文，那一行亮着�
     await page.keyboard.down('Meta')
     await expect(pk).toBeVisible()
     await page.keyboard.up('Meta')
-    await pk.getByRole('button', { name: '在画布笔记里打开' }).click()
+    await pk.getByRole('button', { name: '在画布笔记中打开' }).click()
     await expect(pk).toHaveCount(0)
     await expect.poll(async () => (await screen(run)).join('\n')).toMatch(/Lecture05/)
   } finally {
@@ -252,14 +252,14 @@ test('U9 从别的软件拖进来：一段字一行一条进指到的那篇清�
       document.elementFromPoint(r.left + 40, r.top + 10)!.dispatchEvent(new DragEvent('dragover', { clientX: r.left + 40, clientY: r.top + 10, bubbles: true, cancelable: true, dataTransfer: dt }))
     })
     await expect(page.locator('.nav[data-k="list:写作/小论文计划.md"]')).toHaveClass(/cal-over/)
-    await expect(page.locator('.drop-tag')).toHaveText('松手加进「小论文计划」')
+    await expect(page.locator('.drop-tag')).toHaveText('松开以添加到「小论文计划」')
     await expect(page.locator('.drop-tag')).toHaveCount(0, { timeout: 2000 })
     // 放下一段三行的字（带列表记号）
     await dropOn(page, '.nav[data-k="list:写作/小论文计划.md"]', { 'text/plain': '- 查参考文献格式\n\n- 问师兄要数据\n* 画流程图' })
-    await expect(page.locator('.toast')).toContainText('从别处拖进来加了3条')
+    await expect(page.locator('.toast')).toContainText('已从外部拖入 3 条')
     await expect.poll(() => run.read('写作/小论文计划.md')).toContain('- [ ] 查参考文献格式\n- [ ] 问师兄要数据\n- [ ] 画流程图\n')
     // 撤回一次三条都撤掉
-    await page.locator('.toast').getByRole('button', { name: '撤回' }).click()
+    await page.locator('.toast').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => run.read('写作/小论文计划.md')).toBe(before)
     // 网址（浏览器拖一个链接：uri-list + html 里的 <a>），放在「今天」中间：进收件箱、定今天
     await dropOn(page, '.center .mbody', { 'text/uri-list': 'https://example.com/paper', 'text/plain': 'https://example.com/paper', 'text/html': '<a href="https://example.com/paper">一篇要读的论文</a>' })

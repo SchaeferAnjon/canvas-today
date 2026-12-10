@@ -39,12 +39,12 @@ const L = {
     connect: '连接提醒事项',
     mirror: '镜像进提醒事项',
     offSub: '画布今日',
-    connected: /已连接iCloud/,
+    connected: /已连接 iCloud/,
     remind: '提醒',
     rings: '提醒事项里响',
-    deleted: '在提醒事项里删掉了「交论文初稿」',
+    deleted: '已在提醒事项中删除「交论文初稿」',
     deletedSub: '库里这一条还在，去掉了提醒，到点不响',
-    connectedToast: '连上了提醒事项：4条带提醒的待办放进了「画布今日」',
+    connectedToast: '已连接提醒事项：4 条带提醒的待办已添加到「画布今日」',
     status: '提醒事项已连接',
 
   },
@@ -192,18 +192,18 @@ const IMP = {
   zh: {
     importBtn: '导入…',
     dlg: '导入提醒事项',
-    preview: '先看看会搬什么',
-    go: '导入4条',
-    toast: '导入了2个列表4条',
-    undo: '撤回',
-    withDel: '搬完删掉提醒事项里的原条目',
-    confirm: '把提醒事项里这4条删掉？',
-    del: '删掉4条',
-    delToast: '提醒事项里删掉了4条原条目',
-    recur: '1条的重复对不上',
+    preview: '预览导入内容',
+    go: '导入 4 条',
+    toast: '已导入 2 个列表 4 条',
+    undo: '撤销',
+    withDel: '导入后删除提醒事项中的原条目',
+    confirm: '删除提醒事项中的这 4 条？',
+    del: '删除 4 条',
+    delToast: '已从提醒事项删除 4 条原条目',
+    recur: '1 条的重复规则无法对应',
     lost: '子任务会搬成并列的几条',
-    skip: '已完成的1条不带',
-    twice: '2条带提醒的会加上 🆔、镜像进「画布今日」；原条目不删的话，到点会响两次',
+    skip: '不导入已完成的 1 条',
+    twice: '2 条带提醒的待办将加上 🆔 并镜像到「画布今日」；不删除原条目将提醒两次',
   },
   en: {
     importBtn: 'Import…',
@@ -242,7 +242,7 @@ for (const lang of ['zh', 'en'] as const) {
       await expect(dlg).toBeVisible()
       // 镜像的那个列表不在里面；每个列表写着几条、几条已完成
       await expect(dlg.getByRole('checkbox')).toHaveCount(2)
-      await expect(dlg.getByRole('checkbox', { name: /购物/ })).toContainText(lang === 'zh' ? '2条 · 1条已完成' : '2 · 1 completed')
+      await expect(dlg.getByRole('checkbox', { name: /购物/ })).toContainText(lang === 'zh' ? '2 条 · 1 条已完成' : '2 · 1 completed')
       await dlg.getByRole('checkbox', { name: /购物/ }).click()
       await dlg.getByRole('checkbox', { name: /工作/ }).click()
       await dlg.getByRole('button', { name: t.preview }).click()
@@ -306,11 +306,11 @@ test('没开 iCloud 提醒事项：不镜像、本机照响；顶上提示一次
     const s = await remPage(page)
     const r = s.locator('[data-row="rem"]')
     await r.getByRole('button', { name: '连接提醒事项' }).click()
-    await expect(r).toContainText('没开iCloud提醒事项：不镜像，这台Mac自己响')
+    await expect(r).toContainText('未打开 iCloud 提醒事项：不镜像，仅在本机提醒')
     expect(mem(run).lists).toEqual([])
     await page.keyboard.press('Escape')
     const banner = page.locator('[data-part="没开iCloud提醒事项"]')
-    await expect(banner).toContainText('没开iCloud提醒事项：手机上只有打开过画布今日、同步过的提醒才响')
+    await expect(banner).toContainText('未打开 iCloud 提醒事项：手机上只有打开过画布今日并已同步的提醒才会响')
     await banner.getByRole('button', { name: '怎么打开' }).click()
     await expect(page.locator('.toast')).toContainText('系统设置 › 你的名字 › iCloud')
     // 本机照响：20:00 的「订冰岛租车 🔔 准时」
@@ -339,8 +339,8 @@ test('没给权限（系统问的时候点了「不允许」）：设置里说�
   try {
     const r = (await remPage(page)).locator('[data-row="rem"]')
     await r.getByRole('button', { name: '连接提醒事项' }).click()
-    await expect(r).toContainText('没给画布今日访问提醒事项，现在是这台Mac自己响')
-    await expect(page.getByTestId('settings-toast')).toContainText('没连上')
+    await expect(r).toContainText('画布今日无权访问提醒事项，当前仅在本机提醒')
+    await expect(page.getByTestId('settings-toast')).toContainText('未连接')
     await r.getByRole('button', { name: '打开系统设置' }).click()
     const said = await run.app.evaluate(() => (globalThis as unknown as { cnScreen: string[] }).cnScreen)
     expect(said.join('\n')).toContain('x-apple.systempreferences:com.apple.preference.security?Privacy_Reminders')
@@ -359,8 +359,8 @@ test('关掉镜像：提醒事项里镜像的删掉、本机照响；再打开�
     await expect.poll(() => mem(run).items.length, { timeout: 10_000 }).toBe(4)
     await s.getByRole('switch', { name: '镜像进提醒事项' }).click()
     await expect.poll(() => mem(run).items.length, { timeout: 10_000 }).toBe(0)
-    await expect(page.getByTestId('settings-toast')).toContainText('镜像关了：提醒事项里删掉了4条')
-    await expect(s.locator('[data-row="rem"]')).toContainText('镜像关着')
+    await expect(page.getByTestId('settings-toast')).toContainText('已关闭镜像：已从提醒事项删除 4 条')
+    await expect(s.locator('[data-row="rem"]')).toContainText('镜像已关闭')
     await expect(page.locator('.status')).not.toContainText('提醒事项已连接')
     // 本机照响：20:00 的那条
     await setClock(run, '2026-11-24T19:59:58')
@@ -418,7 +418,7 @@ test('只读的那篇（换行不规整）里带提醒、没 🆔 的：加不�
     await connect(run.page, L.zh)
     await expect.poll(() => mem(run).items.map((i) => i.title), { timeout: 10_000 }).toEqual(['取快递'])
     // 「连上了」是点了按钮的结果，先出；同步时说的这一句排在它后面（不被盖掉）
-    await expect(run.page.getByTestId('settings-toast')).toContainText('连上了提醒事项：1条')
+    await expect(run.page.getByTestId('settings-toast')).toContainText('已连接提醒事项：1 条')
     await expect(run.page.getByTestId('settings-toast')).toContainText('《只读》只读，提醒事项里改的没写回', { timeout: 10_000 })
     const n = mem(run).calls.filter((c) => c === 'fetch').length
     await run.page.waitForTimeout(3000)

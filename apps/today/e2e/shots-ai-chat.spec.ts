@@ -1,6 +1,6 @@
 /**
  * 右栏 AI 对话（task-ykkoz）和设计稿 32-今日AI排日程 并排对照的截图：只在给了 CT_SHOTS_AI（目录）时截。
- * 和设计稿同一个窗口（1420 × 799）、同样的几屏：空对话、排这周的作业（天青、深湖）、明天太满了、按优先级、收下以后、选谁来答；
+ * 和设计稿同一个窗口（1420 × 799）、同样的几屏：空对话、排这周的作业（天青、深湖）、明天太满了、按优先级、收下以后、选 AI 引擎；
  * 再加 ⌘K「问AI」和 A 风格设置标签两屏。真点出来的（假 AI），不画假的。
  */
 import { type Page, test } from '@playwright/test'
@@ -39,7 +39,7 @@ async function shot(name: string, o: { skin?: 'sky' | 'petrol'; frame?: 'a' | 'b
         out[sel] = [x, y, X - x, Y - y].map((v) => Math.round(v * 2))
       }
       return out
-    }, ['.abar.r .ab[data-k="ai"]', '.aim-h', '.aim-see', '.aim-can', '.aim-empty .sug', '.aim-in', '.aim-in .ft', '.aim-u', '.aim-a .step', '.aim [data-part="改动卡"]', '.aim .ai .row2', '.cal-blk.ghost', '.cal-chip.ghost', '.aim-mv', '.toast', '.aim-menu', '.pal .pr.on', '.center .tabs', '.set.set-tab'])
+    }, ['.abar.r .ab[data-k="ai"]', '.aim-h', '.aim-see', '.aim-empty .sug', '.aim-in', '.aim-in .ft', '.aim-u', '.aim-a .step', '.aim [data-part="改动卡"]', '.aim .ai .row2', '.cal-blk.ghost', '.cal-chip.ghost', '.aim-mv', '.toast', '.aim-menu', '.pal .pr.on', '.center .tabs', '.set.set-tab'])
     writeFileSync(join(OUT, `${name}.rects.json`), JSON.stringify(rects))
   } finally {
     await run.close()
@@ -77,7 +77,7 @@ test('AI 对话：和设计稿并排的截图', async () => {
     prep: async (p) => {
       await p.locator('.nav[data-k="tomorrow"]').click()
       await openAi(p)
-      await ask(p, '明天太满了，帮我挪一挪')
+      await ask(p, '明天太满了，帮我调整一下')
     },
   })
   await shot('4-priority', {
@@ -102,7 +102,7 @@ test('AI 对话：和设计稿并排的截图', async () => {
       await calWeek(p)
       await openAi(p)
       await p.locator('.aim-in textarea').fill('下周三之前把论文的事排好')
-      await p.getByRole('button', { name: '谁来答' }).click()
+      await p.getByRole('button', { name: 'AI 引擎' }).click()
       await p.locator('.aim-in .aim-menu').waitFor()
     },
   })
@@ -132,7 +132,7 @@ test('AI 对话菜单：几段对话的截图', async () => {
       prep: async (p) => {
         await calWeek(p)
         await openAi(p)
-        await ask(p, '明天太满了，帮我挪一挪')
+        await ask(p, '明天太满了，帮我调整一下')
         await p.getByRole('button', { name: '新对话' }).click()
         await ask(p, '把这周的作业排进空着的时间')
         await p.locator('.aim-h .ttl').click()

@@ -139,7 +139,7 @@ const RESERVED: Record<string, Who> = {
   '⌘H': { zh: '隐藏', en: 'Hide' },
   '⌥⌘H': { zh: '隐藏其他', en: 'Hide Others' },
   '⌘M': { zh: '最小化', en: 'Minimize' },
-  '⌘W': { zh: '关窗口', en: 'Close Window' },
+  '⌘W': { zh: '关闭窗口', en: 'Close Window' },
   '⌘Z': { zh: '撤销', en: 'Undo' },
   '⇧⌘Z': { zh: '重做', en: 'Redo' },
   '⌘X': { zh: '剪切', en: 'Cut' },
@@ -156,7 +156,7 @@ const RESERVED: Record<string, Who> = {
   '⇧⌘5': { zh: '截屏', en: 'Screenshot' },
   '⌘Space': { zh: '聚焦搜索', en: 'Spotlight' },
   '⌃Space': { zh: '切换输入法', en: 'switching input sources' },
-  '⌘⇥': { zh: '切换软件', en: 'switching apps' },
+  '⌘⇥': { zh: '切换应用', en: 'switching apps' },
 }
 
 /** 这个键能不能给软件里的一条命令；不能的说为什么（快速加一条另看 quick.ts 的 quickKeyProblem） */

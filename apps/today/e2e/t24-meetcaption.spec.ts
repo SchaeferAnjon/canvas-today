@@ -50,7 +50,7 @@ test('装了 MeetCaption、连着库：今天的课、到点问开字幕、开�
     // 定在今天的那件作业：在「今天」里，标题不带 ▶ 那串，后面「来自ECP 09:43」替掉笔记名
     const hw = row(page, '列出近似加法器的三种误差指标')
     await expect(hw.locator('.rt')).toHaveText('列出近似加法器的三种误差指标')
-    await expect(hw.locator('.acc.mcsrc')).toHaveText('来自ECP 09:43')
+    await expect(hw.locator('.acc.mcsrc')).toHaveText('来自 ECP 09:43')
     await expect(hw.locator('.acc.note')).toHaveCount(0)
     // 没定日子的那件是上周的课：不在今天的课下面
     await expect(strip.locator('.row')).toHaveCount(0)
@@ -61,7 +61,7 @@ test('装了 MeetCaption、连着库：今天的课、到点问开字幕、开�
     await setClock(run, '2026-11-25T08:55:00')
     await expect.poll(async () => (await mcNotifs(run)).length, { timeout: 10_000 }).toBe(1)
     const n = (await mcNotifs(run))[0]!
-    expect(n).toMatchObject({ title: 'ECP 9:00 开始 · 开字幕吗', body: `照MeetCaption记的课表 · 字幕和笔记写进「${MC_FOLDER}」`, actions: ['开字幕', '这次不用'], due: '2026-11-25T09:00' })
+    expect(n).toMatchObject({ title: 'ECP 9:00 开始 · 开字幕吗', body: `按 MeetCaption 中的课表 · 字幕和笔记写入「${MC_FOLDER}」`, actions: ['开字幕', '这次不用'], due: '2026-11-25T09:00' })
     // 点通知上的「开字幕」（第 0 个按钮）：叫 MeetCaption 开始上课
     const startUrl = `meetcaption://start?project=ecp&mode=class&source=mic&back=${encodeURIComponent(MC_FOLDER)}`
     await act(run, n.n, 'done')
@@ -74,20 +74,20 @@ test('装了 MeetCaption、连着库：今天的课、到点问开字幕、开�
     // 今日页那一颗「开字幕」：同一条深链，底下说一句
     const before = (await screen(run)).filter((x) => x.includes('meetcaption://start')).length
     await cls.getByRole('button', { name: '开字幕', exact: true }).click()
-    await expect(page.locator('.toast')).toContainText('叫MeetCaption开始记「ECP」')
+    await expect(page.locator('.toast')).toContainText('已让 MeetCaption 开始记录「ECP」')
     await expect.poll(async () => (await screen(run)).filter((x) => x === `用浏览器打开 ${startUrl}`).length).toBe(before + 1)
 
     // 「来自ECP 09:43」：在画布笔记里打开那一篇那一秒
     await hw.locator('.acc.mcsrc').click()
     const jump = `canvas-notes://open?file=${encodeURIComponent(MC_RECORD)}&t=2580&session=${encodeURIComponent(MC_SESSION)}&vault=${encodeURIComponent(run.vault)}`
     await expect.poll(() => screen(run)).toContain(`用浏览器打开 ${jump}`)
-    await expect(page.locator('.toast')).toContainText('在画布笔记里打开《2026-11-18 近似加法器与乘法器》，到09:43那一刻')
+    await expect(page.locator('.toast')).toContainText('已在画布笔记中打开《2026-11-18 近似加法器与乘法器》，定位到 09:43')
 
     // 勾掉：只改那一行（加 ✅ 今天），别的字一个不动
     await hw.locator('.cb').click()
     await expect.poll(() => run.read(MC_RECORD)).toContain('- [x] 列出近似加法器的三种误差指标')
     // 提示条里也不带 ▶ 那串
-    await expect(page.locator('.toast')).toContainText('勾掉了「列出近似加法器的三种误差指标」')
+    await expect(page.locator('.toast')).toContainText('已完成「列出近似加法器的三种误差指标」')
     await expect(page.locator('.toast')).not.toContainText('meetcaption://')
     const want = MC_RECORD_TEXT.replace(/- \[ \] (列出近似加法器的三种误差指标 .* 📅 2026-11-25)\n/, '- [x] $1 ✅ 2026-11-25\n')
     expect(want).not.toBe(MC_RECORD_TEXT)
@@ -97,10 +97,10 @@ test('装了 MeetCaption、连着库：今天的课、到点问开字幕、开�
     run.write(MC_TODAY_RECORD, MC_TODAY_TEXT)
     writeFileSync(join(mc.dir, 'canvas-notes-live.json'), JSON.stringify({ session: MC_TODAY_SESSION, startedAt: new Date(2026, 10, 25, 9, 0).getTime(), project: 'ecp', mode: 'class', file: MC_TODAY_RECORD }))
     await setClock(run, '2026-11-25T09:25:00')
-    await expect(cls.locator('.livetag')).toHaveText('上课中 · 25分钟', { timeout: 10_000 })
+    await expect(cls.locator('.livetag')).toHaveText('上课中 · 25 分钟', { timeout: 10_000 })
     await expect(cls.getByRole('button', { name: '开字幕', exact: true })).toHaveCount(0)
     const live = strip.locator('.row', { hasText: '把 CDM8 乘法器的误差表补完' })
-    await expect(live.locator('.acc.mcsrc')).toHaveText('来自ECP 09:25')
+    await expect(live.locator('.acc.mcsrc')).toHaveText('来自 ECP 09:25')
     await shot(page, '02-上课中.png')
     await cls.getByRole('button', { name: '打开字幕' }).click()
     await expect.poll(() => screen(run)).toContain(`用浏览器打开 meetcaption://open?session=${encodeURIComponent(MC_TODAY_SESSION)}`)
@@ -109,7 +109,7 @@ test('装了 MeetCaption、连着库：今天的课、到点问开字幕、开�
     await live.locator('.rt').click()
     const box = page.getByLabel('任务名')
     await expect(box).toHaveValue('把 CDM8 乘法器的误差表补完')
-    await expect(page.locator('[data-part="挂的笔记"] .acc.mcsrc')).toHaveText('来自ECP 09:25')
+    await expect(page.locator('[data-part="挂的笔记"] .acc.mcsrc')).toHaveText('来自 ECP 09:25')
     await box.fill('把 CDM8 乘法器的误差表全补完')
     await box.press('Enter')
     await expect.poll(() => run.read(MC_TODAY_RECORD)).toContain(`- [ ] 把 CDM8 乘法器的误差表全补完 [▶ 09:25](meetcaption://open?session=${encodeURIComponent(MC_TODAY_SESSION)}&t=1500)\n`)
@@ -167,7 +167,7 @@ for (const [name, installed, files] of [
     run.page.on('pageerror', (e) => errors.push(e.message))
     try {
       await expect(row(run.page, '列出近似加法器的三种误差指标')).toBeVisible()
-      await expect(row(run.page, '列出近似加法器的三种误差指标').locator('.acc.mcsrc')).toHaveText(installed ? '来自ecp 09:43' : '来自ECP 09:43')
+      await expect(row(run.page, '列出近似加法器的三种误差指标').locator('.acc.mcsrc')).toHaveText(installed ? '来自ecp 09:43' : '来自 ECP 09:43')
       await expect(run.page.locator('[data-part="今天的课"]')).toHaveCount(0)
       await setClock(run, '2026-11-25T08:56:00')
       await run.page.waitForTimeout(1500)

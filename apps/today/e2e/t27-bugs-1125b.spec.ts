@@ -144,7 +144,7 @@ test('4 ⌘K 搜得到清单：打「小论文」有「小论文计划」，点�
   try {
     await page.keyboard.press('Meta+k')
     await page.locator('.pal input').fill('小论文')
-    const hit = page.locator('.pal .pr', { hasText: '小论文计划' }).filter({ hasNotText: '加一条' }).filter({ hasNotText: '问AI' })
+    const hit = page.locator('.pal .pr', { hasText: '小论文计划' }).filter({ hasNotText: '新建待办' }).filter({ hasNotText: '问 AI' })
     await expect(hit.first()).toBeVisible()
     await expect(page.locator('.pal .pg', { hasText: '清单' })).toBeVisible()
     // 组和组之间画横线（组名不是第一行时）
@@ -199,7 +199,7 @@ test('6 设置 › AI：「AI 对话」「小活」两行都列，各写画布�
     expect(chat.full).not.toBe(quick.full)
     await page.locator('.ab[data-k="settings"]').click()
     await dlg(page).getByRole('navigation', { name: '设置分页' }).getByRole('button', { name: 'AI', exact: true }).click()
-    await expect(dlg(page).locator('[data-row="aiChat"]')).toContainText('「AI对话」')
+    await expect(dlg(page).locator('[data-row="aiChat"]')).toContainText('「AI 对话」')
     await expect(dlg(page).locator('[data-row="aiChat"]')).toContainText(chat.full)
     await expect(dlg(page).locator('[data-row="aiFollow"]')).toContainText('「小活」')
     await expect(dlg(page).locator('[data-row="aiFollow"]')).toContainText(quick.full)
@@ -279,7 +279,7 @@ test('9 提示条：鼠标停在上面不收，移开再计时 5 秒多收起', 
     await page.keyboard.type('买牛奶')
     await page.keyboard.press('Enter')
     const toast = page.locator('.toast')
-    await expect(toast).toContainText('加上了「买牛奶」')
+    await expect(toast).toContainText('已添加「买牛奶」')
     await toast.hover()
     await page.waitForTimeout(7000)
     await expect(toast).toBeVisible()

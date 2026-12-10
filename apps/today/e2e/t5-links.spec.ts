@@ -19,13 +19,13 @@ test('「打开笔记，到这一行」：交给画布笔记 canvas-notes://open
   try {
     await row(page, '交论文初稿').click()
     await page.locator('[data-part="详情"]').getByRole('button', { name: '打开笔记，到这一行' }).click()
-    await expect(page.locator('.toast')).toContainText('在画布笔记里打开《小论文计划》第11行')
+    await expect(page.locator('.toast')).toContainText('已在画布笔记中打开《小论文计划》第 11 行')
     expect(await screenLog(run)).toContain('用浏览器打开 canvas-notes://open?file=%E5%86%99%E4%BD%9C%2F%E5%B0%8F%E8%AE%BA%E6%96%87%E8%AE%A1%E5%88%92.md&line=11')
     await row(page, '复习 Lecture05').click({ button: 'right' })
     await pickMenu(run, '打开笔记，到这一行')
     await expect.poll(async () => (await screenLog(run)).at(-1)).toBe(`用浏览器打开 canvas-notes://open?file=${encodeURIComponent('课程/ecp/Lecture05 笔记.md')}&line=7`)
     await page.locator('.nav[data-k="list:生活/冰岛行程.md"]').click()
-    await page.getByRole('button', { name: '在画布笔记里打开这一篇' }).click()
+    await page.getByRole('button', { name: '在画布笔记中打开此笔记' }).click()
     await expect.poll(async () => (await screenLog(run)).at(-1)).toBe(`用浏览器打开 canvas-notes://open?file=${encodeURIComponent('生活/冰岛行程.md')}`)
   } finally {
     await run.close()
@@ -41,7 +41,7 @@ test('canvas-today://task/<🆔>：选中那一条，没有的说一句', async 
     await expect(page.locator('[data-part="详情"] .dtitle input')).toHaveValue('写周报')
     await expect(row(page, '写周报')).toHaveClass(/on/)
     await run.app.evaluate(({ app }) => app.emit('open-url', { preventDefault() {} }, 'canvas-today://task/nope00'))
-    await expect(page.locator('.toast')).toContainText('链接里的那一条找不到了')
+    await expect(page.locator('.toast')).toContainText('找不到链接中的待办')
   } finally {
     await run.close()
   }

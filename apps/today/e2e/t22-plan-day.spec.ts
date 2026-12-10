@@ -46,7 +46,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     await expect(page.locator('.pstep.on')).toHaveAttribute('data-step', 'left')
     await expect(page.locator('.phead h1')).toContainText('昨天剩下的')
     const left = page.locator('[data-part="剩下的一条"]')
-    await expect(left.filter({ hasText: '交 ecp 作业 2' })).toContainText('过期2天')
+    await expect(left.filter({ hasText: '交 ecp 作业 2' })).toContainText('过期 2 天')
     // 昨天的不写「昨天的」（一屏都是剩下的），更早的写过期几天，都不用红字
     await expect(left.filter({ hasText: '取快递' }).locator('.pmeta')).not.toContainText('过期')
     await expect(page.locator('[data-part="系统日历按账户"] .pcal')).toHaveCount(3)
@@ -61,7 +61,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     await left.filter({ hasText: '写第一批交回' }).getByRole('button', { name: '不做了' }).click()
     await expect.poll(() => run.read('项目/画布今日.md')).toContain('- [-] 写第一批交回 📅 2026-11-22 18:00 ⏫ ❌ 2026-11-23')
     await expect(page.locator('.toast')).toContainText('写第一批交回」不做了')
-    await page.locator('.toast').getByRole('button', { name: '撤回' }).click()
+    await page.locator('.toast').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => run.read('项目/画布今日.md')).toContain('- [ ] 写第一批交回 📅 2026-11-22 18:00 ⏫\n')
     await left.filter({ hasText: '写第一批交回' }).getByRole('button', { name: '不做了' }).click()
     await expect.poll(() => run.read('项目/画布今日.md')).toContain('❌ 2026-11-23')
@@ -79,7 +79,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     await expect(page.locator('.phead h1')).toContainText('今天做什么')
     const today = page.locator('[data-part="今天的"] .prow')
     await expect(today.filter({ hasText: '取快递' })).toBeVisible()
-    await expect(page.getByTestId('plan-cap')).toContainText('除去1个日程')
+    await expect(page.getByTestId('plan-cap')).toContainText('除去 1 个日程')
     // 估时：读第三章 30 分钟 → [估时:: 30分钟]
     await today.filter({ hasText: '读第三章' }).getByRole('group', { name: '估时：读第三章' }).getByRole('button', { name: '30分' }).click()
     await expect.poll(() => run.read('阅读/杀死一只知更鸟.md')).toContain('- [ ] 读第三章 [估时:: 30分钟] 📅 2026-11-23')
@@ -123,7 +123,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     // 再拖一条：取快递放到 13:00（没估，按一小时）
     await dragTo(page, page.locator('.pchip[data-drag]', { hasText: '取快递' }), col, 13 * 56 + 4)
     await expect.poll(() => run.read('收件箱/待办.md')).toContain('- [ ] 取快递 📅 2026-11-23 13:00')
-    await expect(page.getByTestId('plan-day-sum')).toContainText('排了4条')
+    await expect(page.getByTestId('plan-day-sum')).toContainText('已排 4 条')
     await shot(page, '04-place')
 
     // 「AI 帮我排」：开右栏 AI 对话（task-ykkoz 那一套），问的话带着今天没排的几条和估时
@@ -148,7 +148,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     await run.app.evaluate(() => (globalThis as unknown as { ctSetClock: (s: string) => void }).ctSetClock('2026-11-23T11:10:00'))
     await expect(page.locator('[data-part="现在这一块"]')).toContainText('读第三章', { timeout: 30_000 })
     await expect(page.locator('[data-part="现在这一块"]')).toContainText('现在 · 11:00–12:30')
-    await expect.poll(() => trayTitle(run)).toBe('读第三章 · 还剩80分')
+    await expect.poll(() => trayTitle(run)).toBe('读第三章 · 还剩 80 分')
     await shot(page, '05-now')
     // 推到后面：原来那一块结束（12:30）以后放得下 1 小时 30 分钟的空档（13:00 取快递、15:00 交论文初稿各占一小时，16:00 起）
     await page.getByRole('button', { name: '推到后面' }).click()
@@ -157,7 +157,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     // 做完了：取快递
     await run.app.evaluate(() => (globalThis as unknown as { ctSetClock: (s: string) => void }).ctSetClock('2026-11-23T13:20:00'))
     await expect(page.locator('[data-part="现在这一块"]')).toContainText('取快递', { timeout: 30_000 })
-    await page.locator('[data-part="现在这一块"]').getByRole('button', { name: '做完了' }).click()
+    await page.locator('[data-part="现在这一块"]').getByRole('button', { name: '完成' }).click()
     await expect.poll(() => run.read('收件箱/待办.md')).toContain('- [x] 取快递 📅 2026-11-23 13:00 ✅ 2026-11-23')
 
     // ---------- 收工：没做完的挪去明天，写进日记 ----------
@@ -177,7 +177,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     await expect(pre.locator('pre')).toContainText('- 挪到11月24日：买打印纸（[[收件箱/待办]]）')
     await shot(page, '06-close')
     await page.getByRole('button', { name: '收工，写进日记' }).click()
-    await expect(page.locator('.toast')).toContainText('收工了，写进了日记《2026-11-23》')
+    await expect(page.locator('.toast')).toContainText('已收工，已写入日记《2026-11-23》')
     // 还没写出来时是空串（expect.poll 里抛错不会再等）
     const diary = () => (existsSync(join(run.vault, '日记/2026/2026-11-23.md')) ? run.read('日记/2026/2026-11-23.md') : '')
     await expect.poll(diary).toContain('## 收工 18:30')
@@ -193,7 +193,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     // 提交了（机器忙时几次改动并成一次提交，说明里的字不一定是这一句：看这一篇进没进提交）
     await expect.poll(() => execFileSync('git', ['-C', run.vault, 'log', '--format=%s', '--', '日记/2026/2026-11-23.md'], { encoding: 'utf8' }).trim()).not.toBe('')
     // 撤销：日记那一篇没了（原来就没有）；再收一次
-    await page.locator('.toast').getByRole('button', { name: '撤回' }).click()
+    await page.locator('.toast').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => existsSync(join(run.vault, '日记/2026/2026-11-23.md'))).toBe(false)
     await page.getByRole('button', { name: '收工，写进日记' }).click()
     await expect.poll(diary).toContain('## 收工 18:30')
@@ -206,7 +206,7 @@ test('排一天：早上定剩下的、估时、拖进空档、改时长、开�
     await expect(page.locator('.pstep.on')).toHaveAttribute('data-step', 'now')
     await expect(page.locator('[data-part="现在这一块"]')).toContainText('读第三章')
     await expect(page.locator('.pday .cal-blk[data-drag]', { hasText: '读第三章' })).toContainText('16:00–17:30')
-    expect(await trayTitle(run)).toBe('读第三章 · 还剩80分')
+    expect(await trayTitle(run)).toBe('读第三章 · 还剩 80 分')
   } finally {
     await run.close()
   }

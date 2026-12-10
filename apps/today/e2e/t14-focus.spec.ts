@@ -17,7 +17,7 @@ test('专注：开始、暂停、放弃；满 25 分钟记进库里、加 🆔�
   try {
     await page.locator('.ab[data-k="focus"]').click()
     await expect(page.locator('.vhead h1')).toHaveText('专注')
-    await expect(page.locator('.vhead .t2')).toHaveText('番茄钟25分钟')
+    await expect(page.locator('.vhead .t2')).toHaveText('番茄钟 25 分钟')
     // 整页：没有左栏、右栏
     await expect(page.locator('aside.left')).toHaveCount(0)
     await expect(page.locator('aside.right')).toHaveCount(0)
@@ -54,7 +54,7 @@ test('专注：开始、暂停、放弃；满 25 分钟记进库里、加 🆔�
     await page.getByRole('button', { name: '开始', exact: true }).click()
     await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
     await run.app.evaluate(() => (globalThis as unknown as { ctSetClock: (s: string) => void }).ctSetClock('2026-11-22T10:46:00'))
-    await expect(page.locator('.toast')).toContainText('专注完了25分钟 · 读完三篇相关论文')
+    await expect(page.locator('.toast')).toContainText('已完成 25 分钟专注 · 读完三篇相关论文')
     await expect(page.locator('.toast')).toContainText(`记进了 ${CSV}`)
     await expect(left).toHaveText('25:00')
     await expect(page.getByRole('button', { name: '开始', exact: true })).toBeVisible()
@@ -62,19 +62,19 @@ test('专注：开始、暂停、放弃；满 25 分钟记进库里、加 🆔�
     await expect.poll(() => run.read('写作/小论文计划.md')).toMatch(/- \[ \] 读完三篇相关论文 📅 2026-11-22 🔼 🆔 [a-z0-9]{6}\n/)
     const id = /读完三篇相关论文 📅 2026-11-22 🔼 🆔 ([a-z0-9]{6})/.exec(run.read('写作/小论文计划.md'))![1]
     await expect.poll(() => (existsSync(join(run.vault, CSV)) ? run.read(CSV) : '')).toBe(`开始,结束,分钟,🆔,标题,笔记\n2026-11-22T10:20,2026-11-22T10:46,25,${id},读完三篇相关论文,写作/小论文计划.md\n`)
-    await expect(page.locator('.fl .dsec').nth(1)).toHaveText('今天专注了25分钟')
-    await expect(page.locator('.rec')).toHaveText(['10:20–10:46读完三篇相关论文25分钟'])
+    await expect(page.locator('.fl .dsec').nth(1)).toHaveText('今天已专注 25 分钟')
+    await expect(page.locator('.rec')).toHaveText(['10:20–10:46读完三篇相关论文25 分钟'])
     const notifs = await run.app.evaluate(() => (globalThis as unknown as { ctNotifs: { title: string; body: string }[] }).ctNotifs)
-    expect(notifs.at(-1)).toMatchObject({ title: '专注完了 25 分钟', body: '读完三篇相关论文' })
+    expect(notifs.at(-1)).toMatchObject({ title: '已专注 25 分钟', body: '读完三篇相关论文' })
     await expect.poll(() => commits(run.vault).slice(0, 2).join('\n')).toContain('专注 25 分钟「读完三篇相关论文」')
 
     // 详情里：专注过一个番茄
     await page.locator('.ab[data-k="lists"]').click()
     await row(page, '读完三篇相关论文').click()
-    await expect(page.locator('[data-part="详情专注"]')).toContainText('开始专注25分钟')
+    await expect(page.locator('[data-part="详情专注"]')).toContainText('开始专注 25 分钟')
     await expect(page.locator('[data-part="详情专注"]')).toContainText('🍅 1')
     // 详情「开始专注」：换到专注、挂上这一条、走起来
-    await page.locator('[data-part="详情专注"]').getByRole('button', { name: '开始专注25分钟' }).click()
+    await page.locator('[data-part="详情专注"]').getByRole('button', { name: '开始专注 25 分钟' }).click()
     await expect(page.locator('.vhead h1')).toHaveText('专注')
     await expect(page.getByRole('button', { name: '暂停', exact: true })).toBeVisible()
     await expect(page.getByLabel('专注在哪一条').locator('option:checked')).toHaveText('读完三篇相关论文')
@@ -102,8 +102,8 @@ test('右键「开始专注 25 分钟」；别的设备记的也算进今天', a
     // iPhone 上今天早上记的一条（Git 拉下来的）
     mkdirSync(join(run.vault, '.canvas-tasks/专注/iphone'), { recursive: true })
     writeFileSync(join(run.vault, '.canvas-tasks/专注/iphone/2026-11.csv'), '开始,结束,分钟,🆔,标题,笔记\n2026-11-22T08:10,2026-11-22T08:35,25,,复习 Lecture05 的神经元结构图,课程/ecp/Lecture05 笔记.md\n')
-    await expect(page.locator('.rec')).toHaveText(['08:10–08:35复习 Lecture05 的神经元结构图25分钟'])
-    await expect(page.locator('.fl .dsec').nth(1)).toHaveText('今天专注了25分钟')
+    await expect(page.locator('.rec')).toHaveText(['08:10–08:35复习 Lecture05 的神经元结构图25 分钟'])
+    await expect(page.locator('.fl .dsec').nth(1)).toHaveText('今天已专注 25 分钟')
     await expect(page.locator('.store')).toHaveText(`记在库里 ${CSV}，一行一次；每台设备记自己那一份，两边不冲突。`)
   } finally {
     await run.close()

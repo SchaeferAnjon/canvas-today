@@ -75,10 +75,10 @@ test('全能开着问「找整个电脑」：读整个库、读两周以外的�
     // 默认开着（画布笔记没设过）：开关、头上那一行、看得到「整个库」「整台电脑」
     const sw = p.getByRole('switch', { name: '全能模式' })
     await expect(sw).toHaveAttribute('aria-checked', 'true')
-    await expect(p.locator('.ai-omni .say')).toHaveText('能读写这台Mac上的文件、跑命令、上网')
-    await expect(p.locator('.aim-can')).toHaveText('能动手：整台电脑')
-    await expect(p.locator('[data-see="vault"]')).toHaveText('整个库')
-    await expect(p.locator('[data-see="mac"]')).toHaveText('整台电脑')
+    await expect(p.locator('.ai-omni .say')).toHaveText('可读写本机文件、运行命令、联网')
+    await expect(p.locator('.seen-row [data-seen=\"can\"]')).toHaveAttribute('data-tip', '操作 · 整台电脑')
+    await expect(p.locator('.seen-row [data-seen=\"vault\"]')).toHaveAttribute('data-tip', '整个库')
+    await expect(p.locator('.seen-row [data-seen=\"mac\"]')).toHaveAttribute('data-tip', '整台电脑')
     const inbox = run.read('收件箱/待办.md')
     const before = commits(run.vault).length
 
@@ -87,7 +87,7 @@ test('全能开着问「找整个电脑」：读整个库、读两周以外的�
     await expect(a.locator('[data-part="这一轮的改动"]')).toBeVisible({ timeout: 30_000 })
     // 步骤：读整个库的待办、读两周以外的那篇、在库外那个目录里搜、往收件箱加一行
     const steps = a.locator('[data-testid="ai-step"]')
-    await expect(steps).toHaveText([/^读整个库的待办$/, /^读《搬家清单》$/, new RegExp(`^搜「还没交」.*${c.dir.split('/').pop()}`), /^在《待办》末尾加/])
+    await expect(steps).toHaveText([/^读整个库的待办$/, /^读取《搬家清单》$/, new RegExp(`^搜索「还没交」.*${c.dir.split('/').pop()}`), /^在《待办》末尾加/])
     await expect(a.locator('[data-testid="ai-step"].ok')).toHaveCount(4)
     await expect(a.locator('.txt')).toContainText('电脑里找到 报税提醒.txt：')
     // 文件里多一行（包在 AI 块里），一次提交
@@ -97,17 +97,17 @@ test('全能开着问「找整个电脑」：读整个库、读两周以外的�
     const log = commits(run.vault)
     expect(log.length).toBe(before + 1)
     expect(log[0]).toBe(`AI：${ASK}`)
-    await expect(a.locator('[data-part="这一轮的改动"] .ah')).toContainText('改了1个文件一次提交 · 能撤回')
+    await expect(a.locator('[data-part="这一轮的改动"] .ah')).toContainText('已修改 1 个文件一次提交 · 可撤销')
     await expect(a.locator('.ct-files li')).toHaveText(['改收件箱/待办.md'])
     // 中间的清单里看得到这一条
     await page.locator('.nav[data-k="all"]').click()
     await expect(row(page, '交 2026 年的报税表')).toBeVisible()
 
     // 撤回：文件回原样，再一次提交
-    await a.locator('[data-part="这一轮的改动"]').getByRole('button', { name: '撤回' }).click()
-    await expect(a.locator('[data-part="这一轮的改动"]')).toContainText('撤回了：1个文件改回原样')
+    await a.locator('[data-part="这一轮的改动"]').getByRole('button', { name: '撤销' }).click()
+    await expect(a.locator('[data-part="这一轮的改动"]')).toContainText('已撤销：1 个文件已恢复原样')
     await expect.poll(() => run.read('收件箱/待办.md')).toBe(inbox)
-    expect(commits(run.vault)[0]).toBe(`撤回AI：${ASK}`)
+    expect(commits(run.vault)[0]).toBe(`撤销AI：${ASK}`)
     await expect(row(page, '交 2026 年的报税表')).toHaveCount(0)
     await page.screenshot({ path: join(process.env.CT_SHOTS ?? tmpdir(), 'omni-undo.png') })
   } finally {
@@ -137,7 +137,7 @@ test('删除类命令也不问（同画布笔记 Mac 桌面）：直接删、没
     await expect(a.locator('.ct-files li')).toHaveText(['删写作/旧草稿.md'])
     expect(commits(run.vault).length).toBe(before + 1)
     await page.screenshot({ path: join(process.env.CT_SHOTS ?? tmpdir(), 'omni-delete-no-ask.png') })
-    await a.locator('[data-part="这一轮的改动"]').getByRole('button', { name: '撤回' }).click()
+    await a.locator('[data-part="这一轮的改动"]').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => existsSync(join(run.vault, '写作/旧草稿.md'))).toBe(true)
   } finally {
     await run.close()
@@ -157,8 +157,8 @@ test('别家也全能：AI 对话选 Codex 时开关开着、头上写整台电�
     await openAi(page)
     const p = panel(page)
     await expect(p.getByRole('switch', { name: '全能模式' })).toHaveAttribute('aria-checked', 'true')
-    await expect(p.locator('.ai-omni .say')).toHaveText('能读写这台Mac上的文件、跑命令、上网')
-    await expect(p.locator('.aim-can')).toHaveText('能动手：整台电脑')
+    await expect(p.locator('.ai-omni .say')).toHaveText('可读写本机文件、运行命令、联网')
+    await expect(p.locator('.seen-row [data-seen=\"can\"]')).toHaveAttribute('data-tip', '操作 · 整台电脑')
     await say(page, '删掉旧草稿')
     await expect(p.locator('.aim-a').last().locator('[data-part="这一轮的改动"]')).toBeVisible({ timeout: 30_000 })
     await expect(p.locator('[data-part="等你点头"]')).toHaveCount(0)
@@ -183,22 +183,22 @@ test('全能关着（跟画布笔记的设置）：同一句读整个库、新�
     const sw = p.getByRole('switch', { name: '全能模式' })
     await expect(sw).toHaveAttribute('aria-checked', 'false')
     await expect(p.locator('.ai-omni .say')).toHaveText('关着：只在库里读和改待办、笔记')
-    await expect(p.locator('.aim-can')).toHaveText('能动手：只在库里（待办、笔记）')
-    await expect(p.locator('[data-see="vault"]')).toHaveText('整个库')
-    await expect(p.locator('[data-see="mac"]')).toHaveCount(0)
+    await expect(p.locator('.seen-row [data-seen=\"can\"]')).toHaveAttribute('data-tip', '操作 · 只在库里（待办、笔记）')
+    await expect(p.locator('.seen-row [data-seen=\"vault\"]')).toHaveAttribute('data-tip', '整个库')
+    await expect(p.locator('.seen-row [data-seen="mac"]')).toHaveCount(0)
 
     await say(page, ASK)
     const a = p.locator('.aim-a').last()
     await expect(a.locator('[data-part="这一轮的改动"]')).toBeVisible({ timeout: 30_000 })
     // 没搜库外：只有读库、读那篇、加一行
-    await expect(a.locator('[data-testid="ai-step"]')).toHaveText([/^读整个库的待办$/, /^读《搬家清单》$/, /^在《待办》末尾加/])
+    await expect(a.locator('[data-testid="ai-step"]')).toHaveText([/^读整个库的待办$/, /^读取《搬家清单》$/, /^在《待办》末尾加/])
     await expect(a.locator('.txt')).toContainText('库外的文件我看不了')
     expect(run.read('收件箱/待办.md')).toContain(NEW_TODO)
 
     // 在画布今日里打开：记在画布今日自己的设置里，画布笔记那份不动
     await sw.click()
     await expect(sw).toHaveAttribute('aria-checked', 'true')
-    await expect(p.locator('.aim-can')).toHaveText('能动手：整台电脑')
+    await expect(p.locator('.seen-row [data-seen=\"can\"]')).toHaveAttribute('data-tip', '操作 · 整台电脑')
     expect(JSON.parse(readFileSync(join(run.userData, 'settings.json'), 'utf8')).omni).toBe(true)
     expect(JSON.parse(readFileSync(join(notesAi, 'settings.json'), 'utf8')).omni).toBe(false)
   } finally {
@@ -225,7 +225,7 @@ test('排日程那句仍出改动卡和日历预览，收下才写', async () =>
     expect(run.read('课程/线性代数/作业.md')).toBe(hw)
     await expect(p.locator('[data-part="这一轮的改动"]')).toHaveCount(0)
     await card.getByRole('button', { name: '收下' }).click()
-    await expect(page.locator('.toast')).toContainText('都写进了笔记，一次提交')
+    await expect(page.locator('.toast')).toContainText('已写入笔记，一次提交')
     await expect.poll(() => run.read('课程/线性代数/作业.md')).not.toBe(hw)
   } finally {
     await run.close()

@@ -1,6 +1,6 @@
 /**
  * 右栏 AI 对话（task-ykkoz）：主进程这头。
- * - 用哪家：跟画布笔记 设置 › AI 里「AI 对话」那一行（userData/ai/settings.json，只读）；输入框底行换的家、模型、想多久只管这一段对话（记在这段对话里）。
+ * - 用哪家：跟画布笔记 设置 › AI 里「AI 对话」那一行（userData/ai/settings.json，只读）；输入框底行换的家、模型、推理强度只管这一段对话（记在这段对话里）。
  * - 怎么问：把近两周的待办、收件箱里没定日子的、系统日历的日程（藏起的日历不算）和前几轮交给那一家的命令行问一次、不给工具，
  *   要它只回一张改动单（shared/ai-chat.ts 的 CHAT_SYSTEM），readChat 查过才给人看。
  * - 存哪：和画布笔记的 AI 对话放在一起（画布笔记 userData/ai/chats/<库>/<地方>.json，地方是 today:<编号>，用画布笔记的 AgentStore），
@@ -25,7 +25,7 @@ import { BorrowNeeded, engineOf, FAKE } from './ai'
 /** 命令行四家、API Key 四家（本机模型要现找，对话这一列不列） */
 const IDS: EngineId[] = ALL_IDS.filter((id) => isCli(id) || isApi(id))
 
-/** 输入框底行谁来答那一列要的：哪几家、装在哪、能选的模型 */
+/** 输入框底行 AI 引擎那一列要的：哪几家、装在哪、能选的模型 */
 export interface ChatEngine {
   id: EngineId
   label: string
@@ -112,7 +112,7 @@ export class TodayChats {
     })
   }
 
-  /** 这一段对话这一问用哪个：自己选过的（家、模型、想多久），没选过跟「AI 对话」那一行 */
+  /** 这一段对话这一问用哪个：自己选过的（家、模型、推理强度），没选过跟「AI 对话」那一行 */
   pickFor(vault: string, id: string): { pick: AiPick; own: boolean; label: string } {
     const own = this.store.chat(vault, chatPlace(id)).pick
     const base = own ?? this.defaultPick()

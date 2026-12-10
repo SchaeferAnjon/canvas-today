@@ -13,7 +13,7 @@ test('连接卡：一颗按钮先问日历再问提醒事项；日程只读画�
   const { page } = run
   try {
     await page.locator('.ab[data-k="calendar"]').click()
-    await expect(page.locator('.vhead .t2')).toHaveText('11月22日 – 11月28日 · 还没连接系统日历')
+    await expect(page.locator('.vhead .t2')).toHaveText('11月22日 – 11月28日 · 尚未连接系统日历')
     const card = page.locator('[data-part="连接系统日历"]')
     await expect(card.locator('b')).toHaveText('连接系统日历和提醒事项')
     await expect(card.locator('li')).toHaveText(['系统问能不能访问日历：点「允许完全访问」', '系统问能不能访问提醒事项：点「好」'])
@@ -58,7 +58,7 @@ test('连接卡：一颗按钮先问日历再问提醒事项；日程只读画�
     await expect(page.locator('.cal-col[data-drop="day:2026-11-26"] .cal-blk.ev', { hasText: '答辩彩排' })).toBeVisible()
     // 月：日程在格子里，前面
     await page.getByRole('tab', { name: '月' }).click()
-    await expect(page.locator('.vhead .t2')).toHaveText('2026年11月 · 系统日历的日程只读，待办能拖着改日子')
+    await expect(page.locator('.vhead .t2')).toHaveText('2026年11月 · 系统日历的日程只读，拖动待办可更改日期')
     await expect(page.locator('.cal-mcell[data-drop="mday:2026-11-27"] .cal-chip.ev')).toHaveText('牙医10:00')
     await expect(page.locator('.cal-mcell[data-drop="mday:2026-11-23"] .cal-chip').first()).toHaveText('交房租')
   } finally {
@@ -73,7 +73,7 @@ test('设置：关掉就不画、底栏只剩提醒事项；再打开不再问�
     await page.locator('.ab[data-k="calendar"]').click()
     const card = page.locator('[data-part="连接系统日历"]')
     await card.getByRole('button', { name: '连接系统日历和提醒事项' }).click()
-    await expect(page.locator('.toast')).toContainText('没连上：没给访问日历的权限')
+    await expect(page.locator('.toast')).toContainText('未连接：无权访问日历')
     await expect(card).toContainText('没给画布今日访问日历，日程画不出来。')
     await card.getByRole('button', { name: '打开系统设置' }).click()
     await expect
@@ -92,7 +92,7 @@ test('设置：关掉就不画、底栏只剩提醒事项；再打开不再问�
     await expect(row.getByRole('switch', { name: '显示系统日历的日程' })).toHaveAttribute('aria-checked', 'false')
     await row.getByRole('switch', { name: '显示系统日历的日程' }).click()
     await expect(row.getByRole('switch')).toHaveAttribute('aria-checked', 'true')
-    await expect(row.locator('.sa-ds')).toHaveText('3个日历的日程只读画在日历里')
+    await expect(row.locator('.sa-ds')).toHaveText('3 个日历的日程只读显示在日历中')
     await expect(page.getByTestId('cal-status')).toHaveText('日历已连接')
     await page.keyboard.press('Escape')
     await expect(page.locator('.cal-blk.ev', { hasText: '和爸妈视频' })).toBeVisible()

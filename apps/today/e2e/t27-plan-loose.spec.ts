@@ -36,7 +36,7 @@ test('从全库挑：别的笔记里没定日子的按笔记收着、最近改�
     await page.locator('.pstep[data-step="pick"]').click()
     const grp = page.locator('[data-part="别的笔记"]')
     await expect(grp).toBeVisible()
-    await expect(grp.locator('.pgrp')).toContainText('别的笔记里没定日子的')
+    await expect(grp.locator('.pgrp')).toContainText('其他笔记中无日期的')
     await expect(grp.locator('.pgrp .n')).toHaveText('10')
     // 一篇一行，最近改过的在前；收件箱、隐藏文件夹里的不在这组
     const notes = grp.locator('.pnote-g')
@@ -58,7 +58,7 @@ test('从全库挑：别的笔记里没定日子的按笔记收着、最近改�
     const rows = grp.locator('[data-note="项目/新想法.md"] .prow')
     await expect(rows).toHaveCount(5)
     await expect(rows.first()).toContainText('想法一')
-    const more = grp.locator('[data-note="项目/新想法.md"]').getByRole('button', { name: '再看2条' })
+    const more = grp.locator('[data-note="项目/新想法.md"]').getByRole('button', { name: '再显示 2 条' })
     await expect(more).toBeVisible()
     await more.click()
     await expect(rows).toHaveCount(7)
@@ -79,7 +79,7 @@ test('从全库挑：别的笔记里没定日子的按笔记收着、最近改�
     await expect(page.locator('[data-part="今天的"]')).toContainText('想法六')
     await expect(grp.locator('[data-note="项目/新想法.md"] .pnote-h .n')).toHaveText('6')
     // 撤回：回原样，又回到这一组
-    await page.locator('.toast').getByRole('button', { name: '撤回' }).click()
+    await page.locator('.toast').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => run.read('项目/新想法.md')).toContain('- [ ] 想法六\n')
     await expect(grp.locator('[data-note="项目/新想法.md"] .pnote-h .n')).toHaveText('7')
     // 再收起

@@ -429,6 +429,7 @@ export function ListView({ nav, snap, today, sel, flash }: { nav: Nav; snap: Sna
 // ---------- 详情（原型 detail()） ----------
 
 const TIMES = ['', '09:00', '11:00', '14:00', '15:00', '18:30', '20:00', '23:59']
+// ui-text-keep：提醒照写进文件的写法显示（🔔 提前1小时，packages/tasks 认这几个字）
 const REMS = ['', '准时', '提前10分钟', '提前1小时', '前一天20:00']
 
 export function Detail({ x, snap, today }: { x: TaskView | null; snap: Snapshot; today: string }) {

@@ -22,7 +22,7 @@ test('1 设置 › 快捷键（撞了说撞了谁）', async () => {
   try {
     await page.keyboard.press('Meta+,')
     await dlg(page).getByRole('button', { name: '快捷键', exact: true }).click()
-    await dlg(page).getByRole('button', { name: '改 搜索、加一条 的快捷键' }).click()
+    await dlg(page).getByRole('button', { name: '改 搜索或新建待办 的快捷键' }).click()
     await page.keyboard.press('Alt+Meta+p')
     await dlg(page).getByRole('button', { name: '改 排一天 的快捷键' }).click()
     await page.keyboard.press('Meta+,')
@@ -124,7 +124,7 @@ test('4 从别的软件拖进来', async () => {
   }
 })
 
-test('5 打勾：原处「已完成 · 撤回」', async () => {
+test('5 打勾：原处「已完成 · 撤销」', async () => {
   const run = await launch({ size: SIZE })
   const { page } = run
   try {

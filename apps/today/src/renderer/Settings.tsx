@@ -539,7 +539,7 @@ function AiPage() {
   const descOf = (f: 'chat' | 'quick') => (!v ? '' : v[f].own ? t(f === 'chat' ? 'sAiOwnChat' : 'sAiOwnQuick') : v.notes ? t(f === 'chat' ? 'sAiFollowChatShort' : 'sAiFollowQuickShort') : t(f === 'chat' ? 'sAiNoNotesChat' : 'sAiNoNotes'))
   return (
     <>
-    {/* 右边一列放三段（家 · 模型 · 想多久），和画布笔记「各功能用哪个」一样 300 宽 */}
+    {/* 右边一列放三段（家 · 模型 · 推理强度），和画布笔记「各功能用哪个」一样 300 宽 */}
     <div className="aipk-wide">
     <Group title={t('sAiWho')}>
       <Row id="aiChat" label={t('sAiChatRow')} desc={descOf('chat')}>

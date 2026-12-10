@@ -133,7 +133,7 @@ test('日历周看法：拖一块到另一天的某个钟点，📅 日子和钟
     const scrollTop = await grid.evaluate((g) => g.scrollTop)
     expect(scrollTop).toBe(8 * 40)
     await dragTo(page, blk, col, 14 * 40 + 6)
-    await expect(page.locator('.toast')).toContainText('「交论文初稿」挪到了周三 14:00')
+    await expect(page.locator('.toast')).toContainText('已将「交论文初稿」移到周三 14:00')
     await expect.poll(() => run.read('写作/小论文计划.md')).toContain('- [ ] 交论文初稿 📅 2026-11-25 14:00 🔔 提前1小时 ⏫')
     expect(box.height).toBe(24 * 40)
     // 界面换成新的那一块（在 25 日那一列里）再拖下一次
@@ -188,7 +188,7 @@ test('⌘K：搜一条打开它；没有的就加一条', async () => {
     await expect(page.locator('[data-part="详情"] .dtitle input')).toHaveValue('订冰岛租车')
     await page.locator('.srch').click()
     await page.keyboard.type('周五 交读书报告')
-    await expect(pal.locator('.pr').first()).toContainText('加一条「交读书报告」')
+    await expect(pal.locator('.pr').first()).toContainText('新建待办「交读书报告」')
     await page.keyboard.press('Enter')
     await expect.poll(() => run.read('收件箱/待办.md')).toContain('- [ ] 交读书报告 📅 2026-11-27\n')
   } finally {

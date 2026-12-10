@@ -1,6 +1,6 @@
 /**
  * 右栏 AI 对话贴图的截图（交付、设计复审用）：只在给了 CT_SHOTS_PASTE（目录）时截。真点出来的（假 AI），截的是右栏那一块。
- * 空的输入框、贴了三张、第 5 张提示上限、字和图一起粘、拖图经过、发出去以后、谁来答菜单（照旧）；深湖、石墨、英文各一两张。
+ * 空的输入框、贴了三张、第 5 张提示上限、字和图一起粘、拖图经过、发出去以后、AI 引擎菜单（照旧）；深湖、石墨、英文各一两张。
  */
 import { type Page, test } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -103,10 +103,10 @@ test('贴图截图', async () => {
     await panel(p).locator('[data-part="改动卡"]').last().waitFor()
   }
   await shot('6-发出去以后', { prep: sent })
-  await shot('7-谁来答菜单照旧', {
+  await shot('7-AI 引擎菜单照旧', {
     prep: async (p) => {
       await paste(p, PNGS[0]!)
-      await panel(p).getByRole('button', { name: '谁来答' }).click()
+      await panel(p).getByRole('button', { name: 'AI 引擎' }).click()
     },
   })
   await shot('8-深湖-发出去以后', { skin: 'petrol', prep: sent })

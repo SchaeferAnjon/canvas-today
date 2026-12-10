@@ -92,9 +92,9 @@ describe('现在那一块、菜单栏那一行', () => {
     expect(nowAndNext([a, b], T, 13 * 60).cur).toBeNull()
   })
   it('正在做：写着还剩几分，长的截短；不在哪一块里是空的（菜单栏照旧写几条）', () => {
-    expect(trayLine('zh', [a, b], T, 11 * 60 + 40)).toBe('写 Ex03 报告 · 还剩50分')
+    expect(trayLine('zh', [a, b], T, 11 * 60 + 40)).toBe('写 Ex03 报告 · 还剩 50 分')
     expect(trayLine('en', [a, b], T, 11 * 60 + 40)).toBe('写 Ex03 报告 · 50 min left')
-    expect(trayLine('zh', [a, b], T, 14 * 60 + 10)).toBe('复习 Lecture05 的神经元… · 还剩50分')
+    expect(trayLine('zh', [a, b], T, 14 * 60 + 10)).toBe('复习 Lecture05 的神经元… · 还剩 50 分')
     expect(trayLine('zh', [a, b], T, 13 * 60)).toBe('')
   })
 })

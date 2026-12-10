@@ -81,7 +81,7 @@ test('「今天做什么」的一条直接拖进「今天的时间」：落点�
     await expect(toast).toContainText('重叠')
     await expect(toast).toContainText('Environmental Humanities in Japan')
     // 撤销：那一行回原样，块不见
-    await toast.getByRole('button', { name: '撤回' }).click()
+    await toast.getByRole('button', { name: '撤销' }).click()
     await expect.poll(inbox).toContain('- [ ] 做一个类似于 folo 那样的软件 [估时:: 2小时]\n')
     await expect(blk).toHaveCount(0)
 
@@ -120,7 +120,7 @@ test('「今天做什么」的一条直接拖进「今天的时间」：落点�
     await page.keyboard.press('Meta+Alt+KeyT')
     const pick = page.locator('.cal-when')
     await expect(pick).toBeVisible()
-    await pick.getByLabel('钟点').selectOption('11:00')
+    await pick.getByLabel(/^(钟点|时间)$/).selectOption('11:00')
     await page.keyboard.press('Escape')
     await expect.poll(inbox).toContain('- [ ] 回导师邮件 📅 2026-11-25 11:00\n')
     await expect(page.locator('.pday .cal-blk[data-drag]', { hasText: '回导师邮件' })).toContainText('11:00–12:00')
