@@ -43,7 +43,7 @@ test('导入 VS Code 主题：存进画布笔记的 themes/、马上用上、多
     expect(await s.locator('[data-row="follow"]').evaluate((e) => [getComputedStyle(e).padding, getComputedStyle(e).borderRadius])).toEqual(['10px 12px', '12px'])
 
     await btn.click()
-    await expect(s.getByTestId('settings-toast')).toHaveText('导入了「Monokai」，已经用上')
+    await expect(s.page().getByTestId('settings-toast')).toHaveText('导入了「Monokai」，已经用上')
     await expect(s.getByText('导入的 VS Code 主题')).toBeVisible()
     const card = s.locator('[data-skin-card="vsc-monokai"]')
     await expect(card).toHaveAttribute('aria-checked', 'true')
@@ -59,13 +59,13 @@ test('导入 VS Code 主题：存进画布笔记的 themes/、马上用上、多
     await s.getByRole('switch', { name: '跟着系统换浅深' }).click()
     await expect(s.getByLabel('夜里用').locator('option')).toHaveText(['松林', '深湖', '可可', '墨夜', '石墨', 'Monokai'])
     await s.getByLabel('夜里用').selectOption({ label: 'Monokai' })
-    await expect(s.getByTestId('settings-toast')).toContainText('「夜里用」改成「Monokai」')
+    await expect(s.page().getByTestId('settings-toast')).toContainText('「夜里用」改成「Monokai」')
     await s.getByRole('switch', { name: '跟着系统换浅深' }).click()
 
     // 删掉：卡片上的垃圾桶
     await card.hover()
     await s.getByRole('button', { name: '删除 Monokai' }).click()
-    await expect(s.getByTestId('settings-toast')).toHaveText('已删除「Monokai」')
+    await expect(s.page().getByTestId('settings-toast')).toHaveText('已删除「Monokai」')
     await expect(s.locator('[data-skin-card="vsc-monokai"]')).toHaveCount(0)
     await expect(s.getByText('导入的 VS Code 主题')).toHaveCount(0)
     expect(readdirSync(join(root, 'notes-data', 'themes'))).toEqual([])
@@ -116,7 +116,7 @@ test('英文界面：导入按钮、说明、导入的一排都是英文', async
     await s.getByRole('navigation', { name: 'Settings pages' }).getByRole('button', { name: 'Appearance' }).click()
     await expect(s.getByText('Pick a .json or .vsix; missing colors are derived from background and text')).toBeVisible()
     await s.getByRole('button', { name: 'Import VS Code theme…' }).click()
-    await expect(s.getByTestId('settings-toast')).toHaveText('Imported “Monokai” and switched to it')
+    await expect(s.page().getByTestId('settings-toast')).toHaveText('Imported “Monokai” and switched to it')
     await expect(s.getByText('Imported VS Code themes')).toBeVisible()
     await expect(s.locator('[data-skin-card="sky"]')).toHaveAttribute('aria-description', 'Cyan status bar; cards are outlined only')
   } finally {

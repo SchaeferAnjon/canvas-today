@@ -362,7 +362,7 @@ test('快捷键被别的软件占了：小窗和设置里说出来，点一组�
     await r.getByRole('button', { name: '更改快速新建待办的快捷键' }).click()
     await page.keyboard.press('Alt+Shift+KeyT')
     await expect(r.getByRole('alert')).toContainText('⌥⇧T 已被其他应用占用')
-    await s.getByTestId('settings-toast').getByRole('button', { name: '撤销' }).click()
+    await s.page().getByTestId('settings-toast').getByRole('button', { name: '撤销' }).click()
     await expect(r.getByRole('button', { name: '更改快速新建待办的快捷键' })).toHaveText('⌥Space')
     await expect.poll(() => keyState(run)).toEqual({ wanted: '⌥Space', registered: true })
   } finally {

@@ -76,7 +76,7 @@ test('打好的 Canvas Today.app：测试模式起得来，快速加、勾掉改
     await page.getByRole('dialog', { name: '设置' }).getByRole('navigation').getByRole('button', { name: '日历和提醒事项' }).click()
     const rem = page.locator('[data-row="rem"]')
     await rem.getByRole('button', { name: '连接提醒事项' }).click()
-    await expect(rem).toContainText('已连接iCloud', { timeout: 15_000 })
+    await expect(rem).toContainText('已连接 iCloud', { timeout: 15_000 })
     const mem = () => JSON.parse(readFileSync(join(root, 'rem.json'), 'utf8')) as { lists: { title: string }[]; items: { title: string }[] }
     await expect.poll(() => mem().items.map((i) => i.title).sort(), { timeout: 15_000 }).toEqual(['交论文初稿', '复习 Lecture05 的神经元结构图', '订冰岛租车'])
     expect(mem().lists.map((l) => l.title)).toEqual(['画布今日'])

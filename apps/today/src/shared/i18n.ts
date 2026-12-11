@@ -386,7 +386,7 @@ const zh = {
   remOffSub: (list: string) => `带提醒的待办添加到 iCloud 提醒事项的「${list}」，每台设备都会按时提醒`,
   remConnect: '连接提醒事项',
   remAsking: '系统在问能不能访问提醒事项…',
-  remOnSub: (list: string, n: number) => `已连接 iCloud ·「${list}」中 ${n} 条，由提醒事项在每台设备上按时提醒`,
+  remOnSub: (list: string, n: number) => `已连接 iCloud · 「${list}」中 ${n} 条，由提醒事项在每台设备上按时提醒`,
   remPausedSub: '镜像已关闭：带提醒的待办仅在本机提醒',
   remDeniedSub: '画布今日无权访问提醒事项，当前仅在本机提醒',
   remNoICloudSub: '未打开 iCloud 提醒事项：不镜像，仅在本机提醒',

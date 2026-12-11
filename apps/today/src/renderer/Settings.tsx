@@ -66,7 +66,6 @@ export function SettingsDialog({
   onClose,
   onImport,
   onGuide,
-  appNotice,
   asTab,
   onPage,
 }: {
@@ -75,7 +74,6 @@ export function SettingsDialog({
   onImport: () => void
   /** 打开日历和提醒事项的设置引导 */
   onGuide: () => void
-  appNotice?: string | null
   asTab?: boolean
   onPage?: (p: SettingsPage) => void
 }) {
@@ -107,7 +105,7 @@ export function SettingsDialog({
     setFocus({ row, seq: Date.now() })
   })
   return (
-    <SettingsShell asTab={asTab} text={text} sections={sections} page={page} onPage={(id) => setPage(id as SettingsPage)} onClose={onClose} appNotice={appNotice} focus={focus} navTop={search.box} navBody={search.results}>
+    <SettingsShell asTab={asTab} text={text} sections={sections} page={page} onPage={(id) => setPage(id as SettingsPage)} onClose={onClose} focus={focus} navTop={search.box} navBody={search.results}>
       <PageHead icon={iconOf(cur, 18)} title={t(cur.name)} desc={t(cur.desc)} />
       {page === 'general' && <GeneralPage />}
       {page === 'plan' && <PlanPage />}

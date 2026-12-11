@@ -56,7 +56,7 @@ test('设置（照画布笔记分页）：不跟画布笔记时换 A 风格、�
     await nav.getByRole('button', { name: '外观' }).click()
     await expect(s.getByRole('heading', { name: '外观' })).toBeVisible()
     await s.getByRole('switch', { name: '和画布笔记一样' }).click()
-    await expect(s.getByTestId('settings-toast')).toHaveText(/已保存 · 已关闭「和画布笔记一样」\s*撤销/)
+    await expect(s.page().getByTestId('settings-toast')).toHaveText(/已保存 · 已关闭「和画布笔记一样」\s*撤销/)
     await s.getByRole('radio', { name: /^A · 照 VS Code/ }).click()
     await expect(page.locator('.win')).toHaveClass(/fa/)
     // A 里设置换成中间一个标签，开着的还是「外观」这一页（面包屑在设置标签前面时不出，同画布笔记）
@@ -65,7 +65,7 @@ test('设置（照画布笔记分页）：不跟画布笔记时换 A 风格、�
     // 提示条上「撤回」：回到原来的主题（弹窗换成标签是另一块，换风格那一下的提示条不跟过去，用换主题试）
     await s.getByRole('radio', { name: '深湖' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-skin', 'petrol')
-    await s.getByTestId('settings-toast').getByRole('button', { name: '撤销' }).click()
+    await s.page().getByTestId('settings-toast').getByRole('button', { name: '撤销' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-skin', 'sky')
     await s.getByRole('radio', { name: '深湖' }).click()
     await expect(page.locator('html')).toHaveAttribute('data-skin', 'petrol')

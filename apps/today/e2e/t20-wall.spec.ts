@@ -32,7 +32,7 @@ test('外观页真点：主题渐变、慢慢动、快慢、浓淡、风格 A，
     const bgs = s.getByRole('radiogroup', { name: '窗口背景' })
     await expect(bgs.getByRole('radio')).toHaveText(['主题渐变', '纯色', '极光照片', '冰洞照片'])
     await bgs.getByRole('radio', { name: '主题渐变' }).click()
-    await expect(s.getByTestId('settings-toast')).toContainText('「窗口背景」改成「主题渐变」')
+    await expect(s.page().getByTestId('settings-toast')).toContainText('「窗口背景」改成「主题渐变」')
     await expect(html(page)).toHaveAttribute('data-winbg', 'wall')
     await expect(page.locator('body > .cn-wall')).toBeVisible()
     // B 的三块岛和照片时一样半透明（不是一整块实底）
@@ -53,7 +53,7 @@ test('外观页真点：主题渐变、慢慢动、快慢、浓淡、风格 A，
     await expect(html(page)).toHaveAttribute('data-wallmove', 'mid')
     await s.getByRole('radiogroup', { name: '浓淡' }).getByRole('radio', { name: '淡' }).click()
     await expect(html(page)).toHaveAttribute('data-wallmix', 'soft')
-    await expect(s.getByTestId('settings-toast')).toContainText('「浓淡」改成「淡」')
+    await expect(s.page().getByTestId('settings-toast')).toContainText('「浓淡」改成「淡」')
     // 风格 A：背景不变，标题栏和图标栏透明，中间、左栏实底
     await s.getByRole('radiogroup', { name: '界面风格' }).getByRole('radio', { name: /照 VS Code/ }).click()
     await expect(html(page)).toHaveAttribute('data-frame', 'a')

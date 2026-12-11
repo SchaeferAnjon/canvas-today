@@ -1,7 +1,7 @@
 /** 小零件：图标、勾选框、一句话的提示条 */
-import { type CSSProperties, useEffect, useLayoutEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { Codicon, codiconEl, type CodiconName } from '@cn/design'
-import { UndoButton } from '@cn/ai-chat/answer-bar'
+import { Toast as SharedToast } from '@cn/design/toast'
 import { setAiChatHost, uiNow } from '@cn/ai-chat/context'
 import claude from '@ai-chat-assets/engine-logos/claude.svg?raw'
 import codex from '@ai-chat-assets/engine-logos/codex.svg?raw'
@@ -73,50 +73,28 @@ export interface ToastData {
   k: number
 }
 
-export function Toast({ toast, onUndo, onHover }: { toast: ToastData | null; onUndo: (id: string) => void; onHover: (on: boolean) => void }) {
-  return toast ? <ToastBox toast={toast} onUndo={onUndo} onHover={onHover} /> : null
-}
-
 /**
- * 提示条放哪（2026-11-25 用户「可以」，设计复审：以前在窗口正中，正好压在排一天的时间线、日历的块上）：
- * 贴着中间那一栏的左下角（离边 16），宽不超过那一栏；排一天里只在左边这一步那一栏（不压右边「今天的时间」）。
- * 还是 fixed、挂在最外层（弹窗上面也看得到），位置照那一栏量；窗口、栏宽变了跟着挪
+ * 提示（2026-12-10 偏好「提示弹在左栏底部」，task-ga8e5）：和画布笔记、ParaRead、画布订阅同一份（@cn/design/toast），
+ * 弹在左栏最下面、往上叠；左栏收起或这一页没有左栏时贴左图标栏右边、底栏上面（DESIGN.md「组件 › 弹出提示」）。
+ * 计时还是 App.tsx 的 toaster 管（5.2 秒，鼠标停在上面不计时，同步那边的话排队）
  */
-function useToastSpot(k: number): CSSProperties | undefined {
-  const [at, setAt] = useState<CSSProperties>()
-  useLayoutEffect(() => {
-    const put = () => {
-      const el = document.querySelector<HTMLElement>('.plan > .pmain') ?? document.querySelector<HTMLElement>('.body > .center')
-      if (!el) return setAt(undefined)
-      const r = el.getBoundingClientRect()
-      setAt({ left: r.left + 16, bottom: Math.max(8, innerHeight - r.bottom + 16), transform: 'none', maxWidth: Math.max(240, r.width - 32) })
-    }
-    put()
-    const ro = new ResizeObserver(put)
-    for (const el of document.querySelectorAll('.body, .plan > .pmain')) ro.observe(el)
-    addEventListener('resize', put)
-    return () => {
-      ro.disconnect()
-      removeEventListener('resize', put)
-    }
-  }, [k])
-  return at
-}
-
-/** 鼠标停在上面时告诉外面别计时（App.tsx 的 toaster）；收起时（换下一条不算，打开设置时藏起来算）当成移开 */
-function ToastBox({ toast, onUndo, onHover }: { toast: ToastData; onUndo: (id: string) => void; onHover: (on: boolean) => void }) {
+export function Toast({ toast, onUndo, onHover }: { toast: ToastData | null; onUndo: (id: string) => void; onHover: (on: boolean) => void }) {
   const lang = useLang()
   useEffect(() => () => onHover(false), [onHover])
-  const at = useToastSpot(toast.k)
+  if (!toast) return null
   return (
-    <div className="toast" role="status" style={at} onMouseEnter={() => onHover(true)} onMouseLeave={() => onHover(false)}>
-      <Ic n="check" />
-      <div className="msg">
-        {toast.msg}
-        {toast.sub && <span>{toast.sub}</span>}
-      </div>
-      {/* 撤回：和画布笔记同一颗（无边框、discard 图标，task-eavzx） */}
-      {toast.undo && <UndoButton label={tr(lang, 'undo')} onClick={() => onUndo(toast.undo!)} />}
-    </div>
+    <SharedToast
+      slot="today"
+      testId="toast"
+      className="toast"
+      tone="ok"
+      text={toast.msg}
+      sub={toast.sub}
+      nonce={toast.k}
+      ms={0}
+      onHover={onHover}
+      // 撤销：和画布笔记同一颗（无边框、discard 图标）
+      actions={toast.undo ? [{ label: tr(lang, 'undo'), icon: 'discard', attrs: { 'data-act': 'undo' }, run: () => onUndo(toast.undo!) }] : []}
+    />
   )
 }

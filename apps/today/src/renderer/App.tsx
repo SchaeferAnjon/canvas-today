@@ -28,6 +28,7 @@ import { dropLines, dropPlace } from '../shared/drop'
 import { Peek } from './peek'
 import { FindBar, type FindPane, paneNow } from './find'
 import { EngineLogo, Ic, type ToastData, Toast, useT } from './ui'
+import { ToastHost } from '@cn/design/toast'
 import { FocusView, mmss, useFocusLeft } from './focus'
 import { HabitsView } from './habits'
 import { CalendarView, CalPanel, Detail, LeftMonth, ListView, noteLabel, QuadView } from './views'
@@ -1072,7 +1073,7 @@ function Desk() {
             )}
             {setTab ? (
               <div className="content setc">
-                <SettingsDialog asTab page={setTab} onPage={setSetOpenRaw} appNotice={toast?.msg ?? null} onClose={() => setSetOpen(null)} onImport={() => (setSetOpen(null), setImp(true))} onGuide={() => setGuide(true)} />
+                <SettingsDialog asTab page={setTab} onPage={setSetOpenRaw} onClose={() => setSetOpen(null)} onImport={() => (setSetOpen(null), setImp(true))} onGuide={() => setGuide(true)} />
               </div>
             ) : (
               <div className="content">
@@ -1171,7 +1172,7 @@ function Desk() {
           onAskAi={(text) => (setPal(false), askAi(text))}
         />
       )}
-      {setOpen && !fa && <SettingsDialog page={setOpen} onPage={setSetOpenRaw} appNotice={toast?.msg ?? null} onClose={() => setSetOpen(null)} onImport={() => (setSetOpen(null), setImp(true))} onGuide={() => setGuide(true)} />}
+      {setOpen && !fa && <SettingsDialog page={setOpen} onPage={setSetOpenRaw} onClose={() => setSetOpen(null)} onImport={() => (setSetOpen(null), setImp(true))} onGuide={() => setGuide(true)} />}
       {guide && (
         <CalGuide
           onClose={closeGuide}
@@ -1199,8 +1200,15 @@ function Desk() {
           {dropTag.text}
         </div>
       )}
-      {/* 提示条在弹窗上面（设置里连提醒事项、导入以后的话也看得到） */}
-      <Toast toast={setOpen && (!fa || setFront) ? null : toast} onUndo={(id) => actions.undo(id)} onHover={toaster.hover} />
+      {/* 提示在弹窗上面（设置里连提醒事项、导入以后的话也看得到）：设置弹窗开着时在设置的左栏最下面，不然在左栏最下面 */}
+      <Toast toast={toast} onUndo={(id) => actions.undo(id)} onHover={toaster.hover} />
+      <ToastHost
+        closeLabel={t('close')}
+        place={[
+          { side: '.set-back .set-nav' },
+          { side: '.body > aside.left', rail: '.body > nav.abar.l', bar: '.win > .status', title: '.win > .tb' },
+        ]}
+      />
       {delAsk && (
         <DeleteAsk
           n={delAsk.length}

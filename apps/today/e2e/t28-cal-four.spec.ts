@@ -43,7 +43,7 @@ for (const skin of ['petrol', 'mint'] as const) {
     const run = await launch({ files: FILES, reminders: CAL, settings, now: NOW, size: { width: 1470, height: 956 } })
     const { page } = run
     try {
-      // ---------- 排一天：拖一条进时间线，提示条在左边这一步那一栏的左下角，不压「今天的时间」 ----------
+      // ---------- 排一天：拖一条进时间线，提示不压「今天的时间」（2026-12-10 起在左栏最下面，task-ga8e5） ----------
       await page.locator('.pstep[data-step="pick"]').click()
       const col = page.locator('.pday .cal-col[data-drop="day:2026-11-25"]')
       await dragTo(page, page.locator('.prow[data-drag]', { hasText: '做一个类似于 folo 那样的软件' }), col, '15:00')
@@ -53,9 +53,13 @@ for (const skin of ['petrol', 'mint'] as const) {
       const tb = await box(toast)
       const pmain = await box(page.locator('.plan > .pmain'))
       expect(overlap(tb, await box(page.locator('.plan > .pday'))), '提示条压在「今天的时间」上').toBe(false)
-      expect(Math.round(tb.x - pmain.x)).toBe(16)
-      expect(tb.x + tb.width).toBeLessThanOrEqual(pmain.x + pmain.width)
-      expect(Math.round(pmain.y + pmain.height - (tb.y + tb.height))).toBe(16)
+      await page.waitForTimeout(300) // 进场动画走完
+      const tp = await box(toast)
+      // 在左栏最下面：左右各让 8、离左栏底 8，不压中间
+      const lb = await box(page.locator('.body > aside.left'))
+      expect(Math.round(tp.x - lb.x)).toBe(8)
+      expect(Math.round(lb.y + lb.height - (tp.y + tp.height))).toBe(8)
+      expect(tp.x + tp.width).toBeLessThanOrEqual(pmain.x)
 
       // ---------- 1) 待办块一圈强调色细边，日程块没有 ----------
       const task = page.locator('.pday .cal-blk[data-drag]', { hasText: '做一个类似于 folo 那样的软件' })
@@ -83,15 +87,19 @@ for (const skin of ['petrol', 'mint'] as const) {
       await page.mouse.click(5, 300)
       await expect(pop).toHaveCount(0)
 
-      // ---------- 日历：周看法里拖一块，提示条在中间那一栏左下角，不在窗口正中 ----------
+      // ---------- 日历：周看法里拖一块，提示在左栏最下面（没有左栏时贴左图标栏右边 8），不在窗口正中（task-ga8e5） ----------
       await page.locator('.cal-seg button', { hasText: '周' }).click()
       const wcol = page.locator('.cal-wk .cal-col[data-drop="day:2026-11-26"]')
       await dragTo(page, page.locator('.cal-wk .cal-blk[data-drag]', { hasText: '做一个类似于 folo 那样的软件' }), wcol, '16:00')
       await expect.poll(() => run.read('收件箱/待办.md')).toContain('📅 2026-11-26 16:00')
       await expect(toast).toContainText('做一个类似于 folo 那样的软件')
+      await page.waitForTimeout(300)
       const tb2 = await box(toast)
-      const center = await box(page.locator('.body > .center'))
-      expect(Math.round(tb2.x - center.x)).toBe(16)
+      if (await page.locator('.body > aside.left').count()) expect(Math.round(tb2.x - (await box(page.locator('.body > aside.left'))).x)).toBe(8)
+      else {
+        const rail = await box(page.locator('.body > nav.abar.l'))
+        expect(Math.round(tb2.x - (rail.x + rail.width))).toBe(8)
+      }
       expect(tb2.x + tb2.width / 2, '提示条不在窗口正中').toBeLessThan(1470 / 2 - 40)
     } finally {
       await quit(run)

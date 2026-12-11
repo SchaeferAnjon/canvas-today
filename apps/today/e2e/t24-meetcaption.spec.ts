@@ -123,7 +123,7 @@ test('装了 MeetCaption、连着库：今天的课、到点问开字幕、开�
     await expect(sel).toHaveValue('5')
     await shot(page, '03-设置.png')
     await sel.selectOption({ label: '不问' })
-    await expect(s.getByTestId('settings-toast')).toContainText('「上课前问要不要开字幕」改成「不问」')
+    await expect(s.page().getByTestId('settings-toast')).toContainText('「上课前问要不要开字幕」改成「不问」')
     await expect.poll(() => JSON.parse(readFileSync(join(run.userData, 'settings.json'), 'utf8')).mcLead).toBeNull()
   } finally {
     await run.close()
@@ -167,7 +167,7 @@ for (const [name, installed, files] of [
     run.page.on('pageerror', (e) => errors.push(e.message))
     try {
       await expect(row(run.page, '列出近似加法器的三种误差指标')).toBeVisible()
-      await expect(row(run.page, '列出近似加法器的三种误差指标').locator('.acc.mcsrc')).toHaveText(installed ? '来自ecp 09:43' : '来自 ECP 09:43')
+      await expect(row(run.page, '列出近似加法器的三种误差指标').locator('.acc.mcsrc')).toHaveText(installed ? '来自 ecp 09:43' : '来自 ECP 09:43')
       await expect(run.page.locator('[data-part="今天的课"]')).toHaveCount(0)
       await setClock(run, '2026-11-25T08:56:00')
       await run.page.waitForTimeout(1500)

@@ -73,7 +73,7 @@ for (const lang of ['zh', 'en'] as const) {
       await s.locator('[data-row="calGuide"]').getByRole('button', { name: l.again }).click()
       await g.getByRole('button', { name: l.only }).click()
       await expect(g).toBeHidden()
-      await expect(s.getByTestId('settings-toast')).toContainText(l.onlyToast)
+      await expect(s.page().getByTestId('toast-stack')).toContainText(l.onlyToast)
       await expect(s.getByRole('switch', { name: l.remindAll })).toHaveAttribute('aria-checked', 'true')
     } finally {
       await run.close()

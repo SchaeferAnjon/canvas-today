@@ -13,7 +13,7 @@ import { launch, row, type Running } from './app'
 const dlg = (page: Page) => page.getByRole('dialog', { name: '设置' })
 const nav = (page: Page) => dlg(page).getByRole('navigation', { name: '设置分页' })
 const card = (page: Page, name: string) => dlg(page).getByRole('group', { name, exact: true })
-const toast = (page: Page) => dlg(page).getByTestId('settings-toast')
+const toast = (page: Page) => page.getByTestId('settings-toast')
 const screenLog = (run: { app: Running['app'] }) => run.app.evaluate(() => (globalThis as unknown as { cnScreen: string[] }).cnScreen.slice())
 const linksOf = (vault: string) => {
   const f = join(vault, '.canvas-notes/联动.json')
