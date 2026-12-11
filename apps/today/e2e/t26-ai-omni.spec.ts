@@ -75,7 +75,8 @@ test('全能开着问「找整个电脑」：读整个库、读两周以外的�
     // 默认开着（画布笔记没设过）：开关、头上那一行、看得到「整个库」「整台电脑」
     const sw = p.getByRole('switch', { name: '全能模式' })
     await expect(sw).toHaveAttribute('aria-checked', 'true')
-    await expect(p.locator('.ai-omni .say')).toHaveText('可读写本机文件、运行命令、联网')
+    // 开关后面不跟一句（task-wejy8 画布笔记输入框下面那一排，能做什么看头上「操作」那颗和悬停提示）
+    await expect(p.getByTestId('ai-omni')).toHaveText('全能模式')
     await expect(p.locator('.seen-row [data-seen=\"can\"]')).toHaveAttribute('data-tip', '操作 · 整台电脑')
     await expect(p.locator('.seen-row [data-seen=\"vault\"]')).toHaveAttribute('data-tip', '整个库')
     await expect(p.locator('.seen-row [data-seen=\"mac\"]')).toHaveAttribute('data-tip', '整台电脑')
@@ -157,7 +158,8 @@ test('别家也全能：AI 对话选 Codex 时开关开着、头上写整台电�
     await openAi(page)
     const p = panel(page)
     await expect(p.getByRole('switch', { name: '全能模式' })).toHaveAttribute('aria-checked', 'true')
-    await expect(p.locator('.ai-omni .say')).toHaveText('可读写本机文件、运行命令、联网')
+    // 开关后面不跟一句（task-wejy8 画布笔记输入框下面那一排，能做什么看头上「操作」那颗和悬停提示）
+    await expect(p.getByTestId('ai-omni')).toHaveText('全能模式')
     await expect(p.locator('.seen-row [data-seen=\"can\"]')).toHaveAttribute('data-tip', '操作 · 整台电脑')
     await say(page, '删掉旧草稿')
     await expect(p.locator('.aim-a').last().locator('[data-part="这一轮的改动"]')).toBeVisible({ timeout: 30_000 })
@@ -182,7 +184,7 @@ test('全能关着（跟画布笔记的设置）：同一句读整个库、新�
     const p = panel(page)
     const sw = p.getByRole('switch', { name: '全能模式' })
     await expect(sw).toHaveAttribute('aria-checked', 'false')
-    await expect(p.locator('.ai-omni .say')).toHaveText('关着：只在库里读和改待办、笔记')
+    await expect(p.getByTestId('ai-omni')).toHaveText('全能模式')
     await expect(p.locator('.seen-row [data-seen=\"can\"]')).toHaveAttribute('data-tip', '操作 · 只在库里（待办、笔记）')
     await expect(p.locator('.seen-row [data-seen=\"vault\"]')).toHaveAttribute('data-tip', '整个库')
     await expect(p.locator('.seen-row [data-seen="mac"]')).toHaveCount(0)

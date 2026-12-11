@@ -20,7 +20,8 @@ export function canLine(t: ReturnType<typeof useT>, info: ChatInfoState | null):
 }
 
 /**
- * 输入框下面那一行的全能模式开关：交给 @cn/ai-chat AiInput 的 omni（画布笔记同一个 OmniLine，方角开关 +「全能模式」+ 一句现在能做什么）。
+ * 全能模式开关：交给 @cn/ai-chat AiInput 的 omni（输入框下面那一排，和画布笔记同一颗，开关后面不跟一句，2026-12-11 task-wejy8）；
+ * say.on / off 那一句只有「问 AI」小框里单独的 OmniLine 写。
  * 这一家不能动手（API Key、本机模型）时灰着
  */
 export function omniLine(t: ReturnType<typeof useT>, info: ChatInfoState | null, onToggle: (on: boolean) => void): OmniProps | null {

@@ -26,6 +26,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/attachments.ts`
 - `apps/notes/src/main/bulk.ts`
 - `apps/notes/src/main/commands.ts`
+- `apps/notes/src/main/cpu-usage.ts`
 - `apps/notes/src/main/crash-log.ts`
 - `apps/notes/src/main/crash-watch.ts`
 - `apps/notes/src/main/ctx-menu.ts`
@@ -109,6 +110,10 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/web/ext-api/top-sites.ts`
 - `apps/notes/src/main/web/ext-api/user-scripts.ts`
 - `apps/notes/src/main/web/ext-api/web-request.ts`
+- `apps/notes/src/main/web/ext-bundled.ts`
+- `apps/notes/src/main/web/ext-update.ts`
+- `apps/notes/src/main/web/ext-usage.ts`
+- `apps/notes/src/main/web/ext-weight-files.ts`
 - `apps/notes/src/main/web/extensions.ts`
 - `apps/notes/src/main/web/favicon-source.ts`
 - `apps/notes/src/main/web/favicon-tone.ts`
@@ -160,6 +165,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/engine-logo-html.ts`
 - `apps/notes/src/shared/ext-privacy.ts`
 - `apps/notes/src/shared/ext-theme.ts`
+- `apps/notes/src/shared/ext-weight.ts`
 - `apps/notes/src/shared/extension-apis.ts`
 - `apps/notes/src/shared/family.ts`
 - `apps/notes/src/shared/favicon.ts`
