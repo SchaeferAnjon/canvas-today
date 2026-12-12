@@ -6,6 +6,21 @@ import type { ExtWeight } from './ext-weight'
 /** 重开软件时恢复的网页标签用的自动播放规矩：用户在网页里动过才许出声播（task-0t4jq，main/web/media-hold.ts） */
 export const HOLD_POLICY = 'document-user-activation-required'
 
+/** 网页上的一下捏合（scale 是这一下的倍数，start 是这次捏合的第一下）、两指轻点两下（智能缩放）；x、y 是指针在 <webview> 里的位置 */
+/**
+ * 适合宽度（task-2avo0，main/web/zoom.ts）：over 网页比它那一格宽、出横向滚动条；on 点开了；shrunk 开着而且真缩了；
+ * factor 网页现在是 100% 的几成（开着时是缩到的那个，关着时是网站记的）
+ */
+export interface FitState {
+  id: number
+  over: boolean
+  on: boolean
+  shrunk: boolean
+  factor: number
+}
+
+export type PinchEvent = { kind: 'pinch'; scale: number; x: number; y: number; start: boolean } | { kind: 'smart'; x: number; y: number }
+
 export type TabCommand =
   | { type: 'select' | 'close'; webContentsId: number }
   | { type: 'select' | 'close'; tabId: string }
@@ -227,10 +242,12 @@ export interface CnWebApi {
   /** 新网页标签该开的插件页（没开用书签主页时是 null） */
   extNewtab(): Promise<string | null>
   onExtNewtabChanged(cb: () => void): () => void
-  /** 插件建的标签分组变了（chrome.tabGroups，main/web/ext-api/tab-groups.ts） */
+  /** 标签分组变了（插件建的 chrome.tabGroups 和用户自己建的是同一份，main/web/ext-api/tab-groups.ts） */
   onTabGroups(cb: (groups: TabGroupView[]) => void): () => void
-  /** 网页栏上点组名块：收起 / 展开这一组 */
-  setTabGroupCollapsed(id: number, collapsed: boolean): void
+  /** 现在的分组（界面第一次画时要） */
+  tabGroups(): Promise<TabGroupView[]>
+  /** 网页栏上用户做的：建组、添加到组、改组名和颜色、收起展开、取消分组；建组和添加回组的 id */
+  tabGroup(op: TabGroupOp): Promise<number | null>
   /** 地址栏关键词（插件的 omnibox） */
   omniboxKeywords(): Promise<{ extId: string; keyword: string; name: string }[]>
   omnibox(action: 'start' | 'input' | 'enter' | 'cancel', extId: string, text?: string): Promise<{ default: string; suggestions: { content: string; description: string }[] } | undefined>
@@ -252,6 +269,30 @@ export interface CnWebApi {
   onOpenTab(cb: (req: { url: string; reqId?: number; background?: boolean }) => void): () => void
   /** 一个网页自己拿到了焦点（点进正文）：它的 webContents id，界面拿来换当前栏 */
   onFocused(cb: (id: number) => void): () => void
+  /** 网页里的音视频放了、停了（webContents id） */
+  onAudio(cb: (a: { id: number; playing: boolean }) => void): () => void
+  /** 静音 / 取消静音一个网页（webContents id） */
+  setMuted(id: number, muted: boolean): void
+  // 缩放（task-yyllz，main/web/zoom.ts）
+  /** 这个网页（webContents id）所在网站记的缩放比例（1 是 100%） */
+  zoom(id: number): Promise<number>
+  /** 地址框放大镜小框里的 − / + / 重置：改这个网页所在网站的比例 */
+  zoomSet(id: number, op: 'in' | 'out' | 'reset'): Promise<void>
+  /** 哪个网页的网站比例变了；by：key 是按 ⌘+ / ⌘- / ⌘0 改的（小框照 Chrome 弹一下），ui 是小框里点的，nav 是换页、同一网站别的标签改了 */
+  onZoom(cb: (z: { id: number; factor: number; by: 'key' | 'ui' | 'nav' }) => void): () => void
+  /** 这几个网页（webContents id）现在在右栏（side）还是占满、中间开成一页、浮窗（wide）：网页缩放两处各记一份（task-2avo0） */
+  zoomPlace(ids: number[], place: 'side' | 'wide'): void
+  /** 适合宽度（task-2avo0）：要这个网页现在的状态（从 onFit 回来） */
+  fit(id: number): Promise<void>
+  /** 地址框里「适合宽度」点了：开（整页缩到刚好放下）/ 关（回到网站的比例） */
+  fitSet(id: number, on: boolean): Promise<void>
+  onFit(cb: (s: FitState) => void): () => void
+  /** 在 <webview> 上接住的捏合 / 两指轻点两下（软件界面那一格里的位置，CSS 像素） */
+  pinch(id: number, ev: PinchEvent): void
+  /** 系统设置里智能缩放（两指轻点两下）开着没有（main/web/zoom.ts 的 smartZoomOn） */
+  smartZoomOn(): Promise<boolean>
+  /** 菜单的放大 / 缩小 / 实际大小，焦点不在网页里：交给界面按鼠标所在的那一栏缩（renderer/pane-zoom.ts） */
+  onPaneZoom(cb: (dir: 1 | -1 | 0) => void): () => void
   tabCreated(reqId: number, webContentsId: number): void
   /**
    * 插件要切换 / 关掉 / 换网址某个标签：Chrome 插件按 webContentsId 说，BookmarkKeeper 新标签页按网页标签 id（tabId，宽标签是 wide:<id>）说；
@@ -281,14 +322,26 @@ export interface CnWebApi {
 }
 
 /** 网页栏上画的一个标签分组（Chrome 插件用 chrome.tabs.group 建的）；tabs 是组里网页的 webContents id */
+/** Chrome 的九种分组颜色（照 Chrome 的先后） */
+export const TAB_GROUP_COLORS = ['grey', 'blue', 'red', 'yellow', 'green', 'pink', 'purple', 'cyan', 'orange'] as const
+
 export interface TabGroupView {
   id: number
   title: string
-  /** Chrome 的九种颜色：grey blue red yellow green pink purple cyan orange */
+  /** TAB_GROUP_COLORS 里的一种 */
   color: string
   collapsed: boolean
-  tabs: number[]
+  /** 组里的标签：网页栏自己的标签 id（renderer/web/web-tabs.ts） */
+  keys: string[]
 }
+
+/** 网页栏上对分组做的事（keys 是网页栏的标签 id） */
+export type TabGroupOp =
+  | { op: 'create'; keys: string[]; title?: string; color?: string }
+  | { op: 'add'; id: number; keys: string[] }
+  | { op: 'update'; id: number; title?: string; color?: string; collapsed?: boolean }
+  | { op: 'ungroup'; keys: string[] }
+  | { op: 'remove'; id: number }
 
 /** 一个要更多权限、等用户确认的插件更新 */
 export interface ExtUpdateApproval {

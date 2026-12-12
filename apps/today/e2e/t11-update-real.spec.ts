@@ -60,7 +60,7 @@ test('旧版查到新版、后台下好、退出时换成新版，签名照样�
     await expect(line).toContainText(`版本${from}`)
     await page.getByRole('button', { name: '立即检查' }).click()
     // 下好、Squirrel 验过签才算 ready
-    await expect(line).toContainText(`新版本${want}已下好`, { timeout: 120_000 })
+    await expect(line).toContainText(`新版本 ${want} 已下载`, { timeout: 120_000 })
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('update-bar')).toHaveText(`重启更新到${want}`)
     await old.close()

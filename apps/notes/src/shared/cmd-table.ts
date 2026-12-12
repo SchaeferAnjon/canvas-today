@@ -130,9 +130,9 @@ export const KEYMAP: readonly KeyDef[] = [
   T('split-center', '拆分 / 合并', 'app', 'view', { keys: ['⌃\\'], home: 'more', hint: '将中间的当前标签页复制到右侧；已拆分时合并为一格' }),
   T('pane-1', '到左边（上面）那一格', 'app', 'view', { keys: ['⌘1'], hint: '中间分成两格时' }),
   T('pane-2', '到右边（下面）那一格', 'app', 'view', { keys: ['⌘2'], hint: '中间分成两格时；没分时向右分屏' }),
-  T('zoom-in', '放大', 'app', 'view', { keys: ['⌘=', '⇧⌘='], noForward: true, hint: '白板、PDF；别处放大整个窗口' }),
-  T('zoom-out', '缩小', 'app', 'view', { keys: ['⌘-'], noForward: true, hint: '白板、PDF；别处缩小整个窗口' }),
-  T('zoom-reset', '实际大小', 'app', 'view', { keys: ['⌘0'], noForward: true, hint: '白板 100%，PDF 适合宽度' }),
+  T('zoom-in', '放大', 'app', 'view', { keys: ['⌘=', '⇧⌘='], noForward: true, hint: '白板、PDF、网页；别处放大鼠标所在的那一栏' }),
+  T('zoom-out', '缩小', 'app', 'view', { keys: ['⌘-'], noForward: true, hint: '白板、PDF、网页；别处缩小鼠标所在的那一栏' }),
+  T('zoom-reset', '实际大小', 'app', 'view', { keys: ['⌘0'], noForward: true, hint: '白板 100%，PDF 适合宽度，网页和鼠标所在的那一栏 100%' }),
   T('zoom-fit', '适合窗口', 'app', 'view', { keys: ['⇧⌘1'], noForward: true, hint: '白板整体适合窗口，PDF 适合整页' }),
   T('board-inbox', '打开 / 收起收件箱', 'app', 'view', { keys: ['⇧⌘I'], hint: '白板上：右上角「收件箱」那个弹窗' }),
   // 在这一页里找（2026-11-22 用户定：⇧⌘F 在当前这一页里找，⌘F 照旧是全库搜索）：焦点在哪一栏就找哪一栏（renderer/find/find-hub.ts）
@@ -164,12 +164,12 @@ export const KEYMAP: readonly KeyDef[] = [
   // ---- 网页
   T('clip-page', '剪藏这一页', 'app', 'web', { keys: ['⇧⌘S'], home: 'web', hint: '将右栏网页整页另存为笔记，并在配对笔记末尾添加链接' }),
   T('pair-web', '和右栏这个网页配成一对…', 'app', 'web', { home: 'web', hint: '点开这篇，网页跟着开到读到的那段' }),
-  T('web-new-tab', '新网页标签页', 'app', 'web', { keys: ['⌘T'], home: 'web', hint: '右栏网页' }),
+  T('web-new-tab', '新标签页', 'app', 'web', { keys: ['⌘T'], home: 'web', hint: '右栏网页' }),
   T('web-address', '地址栏', 'app', 'web', { keys: ['⌘L'], home: 'more', hint: '右栏网页开着时' }),
   T('web-reload', '重新载入网页', 'app', 'web', { keys: ['⌘R'], home: 'more', hint: '右栏网页、中间的 HTML' }),
   T('web-top-fold', '收起 / 展开网页栏顶上', 'app', 'web', { keys: ['⇧⌘\\'], home: 'more', hint: '右栏网页：标签页、地址和视频合成一行，再按展开' }),
   T('web-bookmarks-bar', '显示 / 收起书签栏', 'app', 'web', { keys: ['⇧⌘B'], home: 'more', hint: '右栏网页顶上那一行书签' }),
-  T('translate', '双语翻译', 'app', 'web', { keys: ['⌥A'], alt: true, hint: '右栏网页，再按一次恢复原文；视频页上开关字幕' }),
+  T('translate', '翻译网页', 'app', 'web', { keys: ['⌥A'], alt: true, hint: '右栏网页，再按一次显示原文；在视频页，网页和字幕一起翻译' }),
   // 网页里选了字（task-6cxtc 小条统一）：引用 ⌘↵ 和读 PDF 框着时一个键；剪藏 ⌘S 和「剪藏这一页 ⇧⌘S」成一对（⌘S 在文档里是马上存盘，网页里按不到存盘）
   T('quote-selection', '引用选中的一段', 'page', 'web', { keys: ['⌘↵'], shadows: ['ask-page'], hint: '在网页中选中文字：作为材料插入 AI 输入框并聚焦' }),
   T('clip-selection', '剪藏选中的一段', 'page', 'web', { keys: ['⌘S'], hint: '在网页中选中文字：剪藏到配对笔记，未配对时先选择笔记' }),
@@ -233,6 +233,7 @@ export const KEYMAP: readonly KeyDef[] = [
   T('mm-export', '导出导图…', 'mindmap', 'mindmap', { home: 'new', hint: '图片、SVG、PDF、OPML 大纲' }),
 
   // ---- 看视频（右栏开着 YouTube、B 站）：只能用 ⌥ 加字母，网站自己的键都不带 ⌥
+  T('video-tools', '显示 / 隐藏视频条', 'video', 'video', { keys: ['⌥V'], fixed: true }),
   T('video-moment', '记下这一刻', 'video', 'video', { keys: ['⌥S'], store: 'video', alt: true }),
   T('video-ask', '框一块问', 'video', 'video', { keys: ['⌥D'], store: 'video', alt: true }),
   T('video-toggle', '播放 / 暂停', 'video', 'video', { keys: ['⌥K'], fixed: true }),
