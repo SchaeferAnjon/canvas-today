@@ -1,16 +1,11 @@
 /**
  * 剪藏（内置插件，task-m73jf，设计页「网页栏自己的插件」剪藏一节做法 1「小窗」）：网页栏彩色那一排一颗绿色剪刀，点开小窗，
  * 先看清剪进哪篇、剪什么，再按大按钮。剪进哪篇就是这个网站配对的那篇（笔记属性 read-along，一处都没新存）。
+ * 插件的名字、说明、要什么在同一文件夹的 manifest.json；窗口那半在 app/，主进程那半在 main/，网页里那半在 page/，只引 @cn/plugin-api。
  * 这里只放纯函数和类型：设置、新建那篇的名字和开头（主进程写、设置页「笔记开头和来源」画预览，同一份）。
  */
-import type { PluginManifest } from '../plugins'
-
-export const CLIP: PluginManifest = {
-  id: 'clip',
-  name: '剪藏',
-  description: '将右栏网页剪藏到这个网站配对的笔记：正文、选中的内容、截图、链接；视频页可剪藏字幕全文。',
-  permissions: ['notes:read', 'notes:write', 'net', 'page'],
-}
+/** 插件编号 */
+export const ID = 'clip'
 
 /** 剪什么：正文、选中的内容、截图、链接；视频页上是链接、字幕全文、截图 */
 export type ClipMode = 'text' | 'sel' | 'shot' | 'link' | 'subs'

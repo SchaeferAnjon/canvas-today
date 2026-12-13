@@ -1,17 +1,15 @@
-/** 双语翻译插件：说明、设置、认语言、引擎和出错原因（主进程、界面、网页预加载都用，只放纯函数） */
-import { MODEL_ID } from '@cn/ai-engines/shared'
-import type { PluginManifest } from '../plugins'
-
 /**
- * 「翻译」（网页文字的双语翻译，task-0cdg7 从「视频和翻译」拆回单独一颗；视频那些在「视频」插件 shared/plugins/video.ts）。
- * 翻译服务、目标语言网页和视频字幕共用这一份设置。id 照旧是 translate，开关和设置不用搬
+ * 翻译服务的合同（task-ubzwo B 线「提供一项服务」）：翻译插件在主进程、软件窗口、网页里各登记一项「translate」服务，
+ * 软件（视频字幕、PDF、HTML、笔记右键、选中工具条、AI 回答底下那一排、底栏）和别的插件经 ctx.services 用，不引翻译插件的代码。
+ * 这里是两边都要认的东西：语言表、认语言、翻译设置的样子、引擎和出错原因、网页报上来的状态，和三项服务的类型。只放纯函数。
  */
-export const TRANSLATE: PluginManifest = {
-  id: 'translate',
-  name: '翻译',
-  description: '网页每段下方插入一行译文，对照或只看译文；笔记、PDF 中选中的一段也能翻译，视频字幕翻译用同一家翻译服务。使用本机的 AI 命令行翻译，均不可用时使用自己填写的 API Key。',
-  permissions: ['page', 'net', 'notes:read', 'notes:write'],
-}
+// 下面补充的模块要在类型检查里（别的软件只引了这个包的一部分时也认得出补充的那几样）
+import type {} from './services'
+import { MODEL_ID } from '@cn/ai-engines/shared'
+import type { WebPage } from './app'
+
+/** 翻译插件的编号（设置、网页里的状态都按它存） */
+export const TRANSLATE_ID = 'translate'
 
 /** 对照（原文下面跟译文）/ 只看译文 */
 export type Display = 'below' | 'only'
@@ -376,3 +374,102 @@ export const API_PAGES: Record<'deepseek' | 'zhipu', { key: string; billing: str
   deepseek: { key: 'https://platform.deepseek.com/api_keys', billing: 'https://platform.deepseek.com/top_up' },
   zhipu: { key: 'https://open.bigmodel.cn/usercenter/apikeys', billing: 'https://open.bigmodel.cn/finance/overview' },
 }
+
+/** 原话认出来的种类换成翻译的出错种类（翻译插件、视频总结失败那一句共用）：被安全检查拦下在翻译里算 other，装坏了算没装 */
+export function trErrorOf(code: string, raw: string, engine?: TrEngineId): TrError {
+  const s = raw.trim() || '没翻成'
+  const c = (code === 'blocked' ? 'other' : code === 'broken' ? 'not-installed' : code) as TrErrorCode
+  return { code: c, ...(engine ? { engine } : {}), raw: s }
+}
+
+// ---------------------------------------------------------------- 三项服务（翻译插件登记，软件和别的插件用）
+
+/** 一块要翻的字（标题、段落、列表项……） */
+export interface TrBlock {
+  id: string
+  text: string
+}
+
+export interface TrBlockResult {
+  id: string
+  /** 译文；没翻成是 null，原因在 error */
+  text: string | null
+  error?: TrError
+}
+
+export interface TrBlockOptions {
+  /** 翻成什么（不给用设置里的） */
+  target?: string
+  /** 重新翻译：不用缓存里的 */
+  fresh?: boolean
+}
+
+/** 设置页、菜单、底栏要的引擎情况 */
+export interface EnginesInfo {
+  list: EngineStatus[]
+  current: TrEngineId | null
+  label: string | null
+  lastUsed: TrEngineId | null
+  blocked: TrError | null
+}
+
+/** 主进程里的翻译服务（视频字幕、chrome.canvasNotes.translate 用） */
+export interface TranslateMainService {
+  /** 现在设置里翻成什么（视频字幕跟它走） */
+  target(): string
+  /** 现在设置里的译文样式（视频字幕的译文行也用它） */
+  style(): string
+  /** 翻一串块：翻好一块回一块（缓存里有的马上回）；signal 停下就不再回 */
+  translateBlocks(blocks: TrBlock[], opts: TrBlockOptions, onResult: (r: TrBlockResult) => void, signal: AbortSignal): Promise<void>
+}
+
+/** 软件窗口里的翻译服务（网页阅读视图的对照读、PDF、HTML、笔记右键、选中工具条、底栏、视频条用） */
+export interface TranslateAppService {
+  /** 翻译插件开着没有 */
+  enabled(): boolean
+  /** 现在的翻译设置 */
+  settings(): TranslateSettings
+  /** 设置 › 翻译 › 范围：这一处出不出「翻译」 */
+  scopeOn(where: keyof TrScope): boolean
+  /** 开 / 关右栏这一页的翻译 */
+  toggle(page: WebPage | null): void
+  /** 打开「翻译」的设置整页：给了 row（展开那一家）或 page 是 engine 时到「翻译服务」，不然到「常规」 */
+  openSettings(opts?: { row?: TrEngineId; how?: boolean; page?: 'general' | 'engine' }): void
+  /** 翻一串块，翻好一块回一块；cancel 停下还没问的 */
+  translateBlocks(blocks: TrBlock[], opts: TrBlockOptions, onResult: (r: TrBlockResult) => void): { done: Promise<void>; cancel(): void }
+  /** 翻选中的一段（整段一次给回；没翻成抛一句人话） */
+  selection(text: string, target: string): Promise<string>
+  /** 引擎情况：打开时问一次（refresh 时重新看命令行和登录）；deps 变了再问 */
+  useEngines(refresh: boolean, deps?: unknown[]): [EnginesInfo | null, (i: EnginesInfo) => void, () => void]
+  /** 视频页上翻译按钮和 ⌥A 是开关字幕（视频那一块交进来；不是视频页给 false） */
+  setVideoPageToggle(f: (wcId: number) => boolean): void
+  /** 整页剪藏完那句提示的尾巴：这页带了译文时是「 · 带了译文」 */
+  clipSuffix(page: WebPage | null): string
+}
+
+/** 网页里的翻译服务（剪藏、选中一段弹译文卡时软件自己的脚本问） */
+export interface TranslatePageService {
+  /** 现在的翻译设置 */
+  settings(): TranslateSettings
+  /** 翻选中的一段（整段一次给回；没翻成抛一句人话） */
+  selection(text: string, target: string): Promise<string>
+  /** 剪藏选中的一段时要不要连译文一起带上 */
+  clipKeepsTranslation(): boolean
+  /** 整页剪藏前处理这一页的副本：去掉插进去的译文，开了「剪藏带译文」时换成引文 */
+  prepareClip(doc: Document): void
+}
+
+declare module './services' {
+  interface MainServices {
+    translate: TranslateMainService
+  }
+  interface AppServices {
+    translate: TranslateAppService
+  }
+  interface PageServices {
+    translate: TranslatePageService
+  }
+}
+
+/** 「Claude Code · Opus 5.5 · High」这样写用的是哪家哪个模型（翻译服务那一行） */
+export { pickLabel } from '@cn/ai-engines/shared'

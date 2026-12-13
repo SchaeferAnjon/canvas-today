@@ -41,7 +41,7 @@ import { chatPlace } from '../shared/ai-chat'
 import { FAKE } from './ai'
 import { isCli } from '@cn/ai-engines/shared'
 import { checkMaterials, imageNames, withMaterials } from '@cn/ai-chat/materials'
-import { PASTED_PICK_EXTS, type PastedImages } from '@cn/ai-engines'
+import { PASTED_PICK_EXTS, type PastedImages, stopProbes } from '@cn/ai-engines'
 import { ENGINE_LABEL, normalizePick, pickLabel } from '@cn/ai-engines/shared'
 import { FocusTimer } from './focus'
 import { habitEdit } from './habits'
@@ -800,7 +800,11 @@ function registerIpc() {
 
   // ---------- 右栏 AI 对话（task-ykkoz，main/ai-chat.ts） ----------
   const chats = new TodayChats(notesDir, app.getPath('userData'), () => settings.read().aiOwn?.chat)
-  app.on('will-quit', () => chats.dispose())
+  app.on('will-quit', () => {
+    chats.dispose()
+    // 还没跑完的命令行查询连子进程一起杀掉（@cn/ai-engines 的 probe.ts）
+    stopProbes()
+  })
   const chatId = (id: unknown) => {
     if (typeof id !== 'string' || !/^[\w-]{1,64}$/.test(id)) throw new Error('对话的参数不对')
     return id
