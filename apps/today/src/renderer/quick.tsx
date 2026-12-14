@@ -157,6 +157,8 @@ function QuickPanel() {
         setRun((r) => {
           if (!r || r.job !== job) return r
           if (e.type === 'text') return { ...r, text: r.text + e.delta }
+          // 快速加一条的小框没有问框，插不了话（task-irkps）
+          if (e.type !== 'step') return r
           return { ...r, steps: r.steps.some((x) => x.id === e.step.id) ? r.steps.map((x) => (x.id === e.step.id ? e.step : x)) : [...r.steps, e.step] }
         }),
       ),

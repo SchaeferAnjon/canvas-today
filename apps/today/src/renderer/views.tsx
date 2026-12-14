@@ -17,7 +17,7 @@ import type { PlanChange } from '../shared/ai-chat'
 import { getData, nowLocal, refreshAi, useCalEvents, useData, useLang } from './store'
 import { keysOf } from '../shared/keymap'
 import { comboOf } from '../shared/quick'
-import { Check, EngineLogo, Ic, useT } from './ui'
+import { Check, EngineLogo, Ic, OpenNoteIc, useT } from './ui'
 import { McSrcChip, McToday } from './mc'
 import { withMcLinks } from '../shared/mc'
 import { withFeedsLink } from '../shared/feeds-link'
@@ -416,7 +416,7 @@ export function ListView({ nav, snap, today, sel, flash }: { nav: Nav; snap: Sna
         {nav.startsWith('list:') && (
           <div className="more">
             <button className="link" onClick={() => a.openNote(nav.slice(5))}>
-              <Ic n="go-to-file" s={12} />
+              <OpenNoteIc s={14} />
               {t('openNoteHere')}
             </button>
           </div>
@@ -625,7 +625,7 @@ export function Detail({ x, snap, today }: { x: TaskView | null; snap: Snapshot;
         <div className="md mono">{[x.raw, ...subs.map((s) => s.raw)].join('\n')}</div>
         <div className="row2">
           <button className="btn sm" onClick={() => a.openNote(x.path, x.line)}>
-            <Ic n="go-to-file" s={14} />
+            <OpenNoteIc s={14} />
             {t('openNote')}
           </button>
           {x.mc && <McSrcChip t={x} />}

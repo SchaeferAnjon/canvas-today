@@ -5,8 +5,9 @@
  */
 import { UndoButton } from '@cn/ai-chat/answer-bar'
 import { StepRow } from '@cn/ai-chat/steps'
+import { withMids } from '@cn/ai-chat/mid'
 import type { OmniProps } from '@cn/ai-chat/composer'
-import type { AgentMode, TodayStep, TodayTurnCommit } from '../shared/ai-agent'
+import type { AgentMode, TodayMid, TodayStep, TodayTurnCommit } from '../shared/ai-agent'
 import type { ChatInfoState } from '../shared/api'
 import { Ic, useT } from './ui'
 import './ai-omni.css'
@@ -38,11 +39,12 @@ export function omniLine(t: ReturnType<typeof useT>, info: ChatInfoState | null,
 }
 
 /** AI 做的每一步（@cn/ai-chat 的 StepRow，样式要 .am 那一层） */
-export function StepList({ steps }: { steps: readonly TodayStep[] }) {
-  if (!steps.length) return null
+export function StepList({ steps, mids }: { steps: readonly TodayStep[]; mids?: readonly TodayMid[] | undefined }) {
+  if (!steps.length && !mids?.length) return null
   return (
     <div className="am ct-steps" data-part="步骤">
-      {steps.map((s) => (
+      {/* AI 干活时立即发送的那几句插在步骤中间（task-irkps，和画布笔记同一个 @cn/ai-chat mid.tsx） */}
+      {withMids(steps, mids, (s) => (
         <StepRow key={s.id} s={s} />
       ))}
     </div>

@@ -11,6 +11,9 @@ import gemini from '@ai-chat-assets/engine-logos/gemini.png'
 import type { TaskView } from '../shared/api'
 import { type Args, type Key, tr } from '../shared/i18n'
 import { useLang } from './store'
+import { familyIcon } from '@cn/family/icons'
+import { linkOn } from '@cn/family'
+import { useFamily } from '../../../notes/src/renderer/family-store'
 
 // 共用的回答下面那排、撤回按钮（@cn/ai-chat）按名字画图标：画布今日用同一套 Codicons，字由调用的地方交进去
 setAiChatHost({
@@ -21,6 +24,16 @@ setAiChatHost({
 
 export function Ic({ n, s = 16 }: { n: CodiconName; s?: number }) {
   return <Codicon name={n} size={s} />
+}
+
+/**
+ * 「打开笔记」这几颗按钮的图标（task-a7qv9，偏好「去画布笔记用彩色图标」）：跳进画布笔记时是画布笔记的彩色 App 图标（@cn/family/icons，家族共用一份），
+ * 设置 › 软件家族关了「用画布笔记打开」、没装画布笔记时照旧 go-to-file（用系统默认的 .md 应用打开）
+ */
+export function OpenNoteIc({ s = 16 }: { s?: number }) {
+  const fam = useFamily()
+  const cn = !fam || (!!fam.installed['canvas-notes'] && linkOn(fam.list, fam.links, 'cn-open'))
+  return cn ? <img className="app-ic" src={familyIcon('canvas-notes', s)} width={s} height={s} alt="" draggable={false} /> : <Ic n="go-to-file" s={s} />
 }
 
 /** 画布笔记的 Claude 标志（引擎用各家自己的标志） */

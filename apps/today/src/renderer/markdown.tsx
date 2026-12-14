@@ -5,6 +5,7 @@
  * 链接、双链只画字（悬停看地址）：画布今日没有内置网页，点开要跳出软件。不认 HTML（原样当字）。
  */
 import type { ReactNode } from 'react'
+import { emphasisPair } from '@cn/format'
 
 const INLINE = /(\*\*[^*]+\*\*|~~[^~]+~~|\*[^*\s][^*]*\*|`[^`]+`|\[\[[^\]]+\]\]|\[[^\]]+\]\([^)\s]+\))/y
 
@@ -18,7 +19,9 @@ export function inline(s: string, k: string): ReactNode[] {
   for (let p = 0; p < s.length; ) {
     INLINE.lastIndex = p
     const t = INLINE.exec(s)?.[0]
-    if (!t) {
+    // 加粗、斜体、删除线两头的记号照画布笔记编辑器的规则认（@cn/format 的 emphasisPair：中文标点挨着 ** 也算，task-87ztb）
+    const star = t?.[0] === '*' ? (t[1] === '*' ? 2 : 1) : t?.startsWith('~~') ? 2 : 0
+    if (!t || (star && !emphasisPair(s, p, p + t.length, star))) {
       text += s[p++]
       continue
     }

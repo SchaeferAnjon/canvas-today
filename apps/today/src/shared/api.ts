@@ -487,6 +487,8 @@ export interface CtApi {
   aiSchedule(job: string): Promise<AiSchedResult>
   aiScheduleAccept(slots: AiSlot[]): Promise<AiSchedAccept>
   aiCancel(job: string): Promise<void>
+  /** AI 干活时立即发送（task-irkps）：交给 job 那一问；false 是那一问结束了、这家只能排队（照旧排队） */
+  aiInterject(job: string, mid: { id: string; text: string; mats?: import('@cn/ai-chat/materials').Material[] }): Promise<boolean>
   /** 用画布笔记那把 Key：同意后存一份到画布今日自己这里 */
   aiBorrow(id: ApiId): Promise<{ ok: boolean; message?: string }>
   /** 每一家画布今日自己有没有一份（后 4 位）、画布笔记有没有 */

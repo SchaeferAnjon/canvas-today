@@ -10,6 +10,7 @@
  */
 import { isCli } from '@cn/ai-engines/shared'
 import type { EngineId } from '../../../notes/src/shared/agent'
+import type { Material } from '@cn/ai-chat/materials'
 
 /** 这一问怎么跑：omni 全能，vault 只在库里（关着），none 这一家不能动手（API Key、本机模型：照旧只排日程） */
 export type AgentMode = 'omni' | 'vault' | 'none'
@@ -50,4 +51,19 @@ export interface TodayTurnCommit {
 }
 
 /** 跑着时发给界面的（ct:chatEvent）：字一段一段、步骤一行一行 */
-export type TodayChatEvent = { type: 'text'; delta: string } | { type: 'step'; step: TodayStep }
+export type TodayChatEvent =
+  | { type: 'text'; delta: string }
+  | { type: 'step'; step: TodayStep }
+  /** AI 干活时立即发送的那几句变了（交给了、读到了，task-irkps）：这一问的全部 */
+  | { type: 'mids'; mids: TodayMid[] }
+  /** 没来得及交给 AI 的几句（最后一步时的空当）：界面退回排队、当下一问 */
+  | { type: 'back'; items: { text: string; mats: Material[] }[] }
+
+/** 立即发送的一句（@cn/ai-chat 的 Mid）：排在第几步后面、读到没有 */
+export interface TodayMid {
+  id: string
+  text: string
+  after: number
+  seen?: boolean
+  mats?: Material[]
+}

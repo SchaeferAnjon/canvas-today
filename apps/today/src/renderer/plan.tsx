@@ -19,7 +19,7 @@ import { DAY_MIN, DaySash, PMAIN_MIN, useWidth } from './panes'
 import { usePreview } from './ai-preview'
 import { mmss, useFocusLeft } from './focus'
 import { nowMs, useCalEvents, useData, useLang } from './store'
-import { Check, Ic, useT } from './ui'
+import { Check, Ic, OpenNoteIc, useT } from './ui'
 import { noteLabel } from './views'
 
 /** 软件里的现在是当天第几分钟：每 20 秒看一次 */
@@ -616,7 +616,7 @@ function StepClose({ snap, today, nowMin, closed, onClosed }: { snap: Snapshot; 
         {closed === path && journal?.exists ? (
           <>
             <button className="btn" data-k="open-journal" onClick={() => a.openNote(path)}>
-              <Ic n="go-to-file" s={14} />
+              <OpenNoteIc s={14} />
               {t('planOpenJournal', noteLabel(path))}
             </button>
             <button className="btn ghost" data-k="close" onClick={() => void a.closeDay({ time, items, focus: fo }).then((p) => p && onClosed(p))}>

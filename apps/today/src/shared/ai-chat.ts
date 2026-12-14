@@ -5,7 +5,7 @@
  * 收下才写进库（main/edits.ts 的 applyPlan：一次改动、一次提交、能撤销）。纯函数，单元测试 test/ai-chat.test.ts。
  */
 import type { EngineId } from '../../../notes/src/shared/agent'
-import type { AgentMode, TodayStep, TodayTurnCommit } from './ai-agent'
+import type { AgentMode, TodayMid, TodayStep, TodayTurnCommit } from './ai-agent'
 import type { Material } from '@cn/ai-chat/materials'
 import type { Mention } from '@cn/ai-chat/mentions'
 import { addDays, isISODate, type ISODate, minutesOf, normTime, type Prio, weekday } from '@cn/tasks'
@@ -104,6 +104,8 @@ export interface TodayMsg {
   /** 全能模式（画布笔记的 agent 跑的，shared/ai-agent.ts）：这一问是全能还是只在库里、AI 做的每一步、这一轮改了的那次提交（能撤回） */
   mode?: AgentMode
   steps?: TodayStep[]
+  /** AI 干活时立即发送的那几句（task-irkps）：插在步骤中间，写「第 N 步后」 */
+  mids?: TodayMid[]
   commit?: TodayTurnCommit
   /** 用户这句 @ 点名的笔记 / 清单（对标清单 U1，@cn/ai-chat 的胶囊）：字里照旧是「@标题」 */
   mentions?: Mention[]

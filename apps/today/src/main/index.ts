@@ -1,6 +1,7 @@
 /**
  * 画布今日的主进程：打开和画布笔记同一个库、建索引、改库里那一行、提交、到点提醒、菜单栏、canvas-today:// 链接、检查更新。
  */
+import type { Material } from '@cn/ai-chat/materials'
 import { isFeedsUrl } from '../shared/feeds-link'
 import { app, BrowserWindow, dialog, ipcMain, autoUpdater as nativeUpdater, nativeImage, nativeTheme, session, shell, systemPreferences } from 'electron'
 import { execFileSync } from 'node:child_process'
@@ -931,6 +932,12 @@ function registerIpc() {
     })
   })
   ipcMain.handle('ct:chatPasted', (_e, name: unknown) => chats.pasted.dataUrl(name))
+  // AI 干活时立即发送（task-irkps）：交给 job 那一问，不收回 false（界面照旧排队）
+  ipcMain.handle('ct:aiInterject', (_e, job: unknown, mid: unknown) => {
+    const m = mid as { id?: unknown; text?: unknown; mats?: unknown } | null
+    if (typeof job !== 'string' || !m || typeof m.id !== 'string' || typeof m.text !== 'string') return false
+    return agent.interject(job, { id: m.id, text: m.text, ...(Array.isArray(m.mats) ? { mats: m.mats as Material[] } : {}) })
+  })
   ipcMain.handle('ct:chatAsk', async (_e, id: unknown, text: unknown, jobId: unknown, mats: unknown, opts: unknown) => {
     const cid = chatId(id)
     // 全局快速输入框问的：全能模式开着照右栏那样动手（能建待办），关着只回答、不动库（用户 2026-11-25 选方案 B）
@@ -1003,10 +1010,11 @@ function registerIpc() {
           lang: lang(),
           signal: j.ac.signal,
           onEvent: emit,
+          ...(typeof jobId === 'string' ? { job: jobId } : {}),
         })
         const plan: ChatPlan | undefined = r.plan && (r.plan.changes.length || r.plan.dropped.length) ? { changes: r.plan.changes, dropped: r.plan.dropped, ...(r.plan.keep ? { keep: r.plan.keep } : {}), state: r.plan.changes.length ? 'open' : 'dropped' } : undefined
         const say = r.text || r.plan?.say || ''
-        msgs.push({ id: aiId, role: 'ai', time: now(), text: say, engine: pick.engine, by: label, mode, steps: r.steps, ...(plan ? { plan } : {}), ...(r.commit ? { commit: r.commit } : {}), ...(r.error ? { error: r.error } : {}) })
+        msgs.push({ id: aiId, role: 'ai', time: now(), text: say, engine: pick.engine, by: label, mode, steps: r.steps, ...(r.mids ? { mids: r.mids } : {}), ...(plan ? { plan } : {}), ...(r.commit ? { commit: r.commit } : {}), ...(r.error ? { error: r.error } : {}) })
         chats.save(v.root, cid, msgs)
         return { ok: true, msgs }
       } catch (e) {

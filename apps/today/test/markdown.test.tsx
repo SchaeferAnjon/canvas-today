@@ -25,3 +25,20 @@ it('段落里的换行是 <br>，表格排成 <table>，待办框、双链、链
 it('不认 HTML：原样当字', () => {
   expect(renderToStaticMarkup(<Markdown text={'<b>x</b>'} />)).toContain('&lt;b&gt;x&lt;/b&gt;')
 })
+
+it('中文标点挨着 ** 也加粗、斜体，CommonMark 原来不加粗的照旧（和画布笔记同一份规则，@cn/format 的 emphasisPair，task-87ztb）', async () => {
+  const { CJK_BOLD, CM_KEEP } = await import('../../../packages/format/test/emphasis-samples')
+  for (const md of CJK_BOLD) {
+    const html = renderToStaticMarkup(<Markdown text={md} />)
+    expect(html, md).toContain(`<b>${md.slice(md.indexOf('**') + 2, md.lastIndexOf('**')).replace(/"/g, '&quot;')}</b>`)
+    const it1 = md.replace(/\*\*/g, '*')
+    expect(renderToStaticMarkup(<Markdown text={it1} />), it1).toContain(`<i>${it1.slice(it1.indexOf('*') + 1, it1.lastIndexOf('*'))}</i>`)
+  }
+  for (const { md, bold } of CM_KEEP.filter((x) => x.md.includes('**'))) expect(renderToStaticMarkup(<Markdown text={md} />).includes('<b>'), md).toBe(bold)
+})
+
+it('中文标点挨着 ~~ 也出删除线，GFM 原来不算的照旧（task-87ztb）', async () => {
+  const { CJK_STRIKE, CM_KEEP_STRIKE } = await import('../../../packages/format/test/emphasis-samples')
+  for (const md of CJK_STRIKE) expect(renderToStaticMarkup(<Markdown text={md} />), md).toContain(`<s>${md.slice(md.indexOf('~~') + 2, md.lastIndexOf('~~')).replace(/"/g, '&quot;')}</s>`)
+  for (const { md, strike } of CM_KEEP_STRIKE) expect(renderToStaticMarkup(<Markdown text={md} />).includes('<s>'), md).toBe(strike)
+})

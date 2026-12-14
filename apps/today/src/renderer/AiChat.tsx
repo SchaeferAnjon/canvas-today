@@ -21,7 +21,10 @@ import { imageNames, type Material } from '@cn/ai-chat/materials'
 import { type AtItem, type Mention, tokenOf } from '@cn/ai-chat/mentions'
 import { MentionText } from '@cn/ai-chat/mention'
 import { installAiHost, loadPasted, onPastedLoaded } from './ai-host'
-import type { TodayStep } from '../shared/ai-agent'
+import type { TodayMid, TodayStep } from '../shared/ai-agent'
+import { QueuedAsks } from '@cn/ai-chat/queued'
+import { midSendable, newMid } from '@cn/ai-chat/mid'
+import { canInterject, canInterjectImages } from '@cn/ai-engines/shared'
 import { canLine, omniLine, StepList, TurnChanges } from './ai-omni'
 import { Markdown } from './markdown'
 import { PlanCard } from './plan-card'
@@ -52,6 +55,8 @@ interface Run {
   job: string
   text: string
   steps: TodayStep[]
+  /** AI 干活时立即发送的那几句（主进程报的全部，task-irkps） */
+  mids?: TodayMid[]
 }
 
 export interface AiChatProps {
@@ -83,7 +88,21 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
   const [runs, setRuns] = useState<Record<string, Run>>({})
   /** 哪几段在答（对话编号 → job），send 里同步查，不等重画 */
   const running = useRef(new Map<string, string>())
+  /** AI 在答时又发的几句（段 →，task-irkps） */
+  const [queued, setQueued] = useState<Record<string, { text: string; mats: Material[] }[]>>({})
   const busy = runs[id] ?? null
+  /**
+   * AI 在答时能怎么发（task-irkps）：问 AI 动手的（全能、只在库里，画布笔记的 runAgentTurn）和画布笔记同一套；
+   * 只聊天的一问（没装命令行、只用 Key）一次答完、没有步骤，只能排队、不写「仅支持排队」
+   */
+  const ways = (() => {
+    const e = info?.pick.engine
+    const label = info?.label ?? ''
+    if (!info || info.mode === 'none' || !e) return { only: null, images: false, noImages: null, queueOnly: true }
+    const ok = canInterject(e, { tools: true })
+    const img = canInterjectImages(e, { tools: true })
+    return { only: ok ? null : label, images: img, noImages: ok && !img ? label : null, queueOnly: false }
+  })()
   const live = busy
   /** 每张卡勾着哪几条（消息编号 → 下标）：没动过是全勾 */
   const [offs, setOffs] = useState<Record<number, number[]>>({})
@@ -160,10 +179,17 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
           const chat = Object.keys(rs).find((k) => rs[k]!.job === job)
           if (!chat) return rs
           const l = rs[chat]!
+          if (e.type === 'back') {
+            // 没来得及交给 AI 的：排到这段对话的最前面，这一问答完就发
+            setQueued((q) => ({ ...q, [chat]: [...e.items, ...(q[chat] ?? [])] }))
+            return rs
+          }
           const next: Run =
             e.type === 'text'
               ? { ...l, text: l.text + e.delta }
-              : { ...l, steps: l.steps.some((x) => x.id === e.step.id) ? l.steps.map((x) => (x.id === e.step.id ? e.step : x)) : [...l.steps, e.step] }
+              : e.type === 'mids'
+                ? { ...l, mids: e.mids }
+                : { ...l, steps: l.steps.some((x) => x.id === e.step.id) ? l.steps.map((x) => (x.id === e.step.id ? e.step : x)) : [...l.steps, e.step] }
           return { ...rs, [chat]: next }
         }),
       ),
@@ -196,9 +222,20 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
   }
 
   /** 问一句：mats 是这一问带的图（输入框里的、重试时那一问的） */
-  const send = async (raw: string, mats: Material[] = [], chat = id, mentions: Mention[] = []) => {
+  const send = async (raw: string, mats: Material[] = [], chat = id, mentions: Mention[] = [], how?: 'queue') => {
     const q = sendText(raw, mats)
-    if (!q || running.current.has(chat)) return
+    if (!q) return
+    const busyJob = running.current.get(chat)
+    if (busyJob) {
+      // AI 在答（task-irkps，和画布笔记同一套）：能立即发送就插进这一问，只能排队、带图这家收不了、这一问刚好结束的排在后面
+      c.clear()
+      if (how !== 'queue' && !ways.only && !ways.queueOnly && midSendable(mats, ways.images)) {
+        const mid = newMid(raw, 0, mats)
+        if (await window.ct.aiInterject(busyJob, { id: mid.id, text: raw, ...(mats.length ? { mats } : {}) }).catch(() => false)) return
+      }
+      setQueued((x) => ({ ...x, [chat]: [...(x[chat] ?? []), { text: raw, mats }] }))
+      return
+    }
     // 字里还在的胶囊才算点名（打完又删掉的不算）
     const named = mentions.filter((m) => q.includes(tokenOf(m)))
     const job = `chat-${Date.now()}`
@@ -231,8 +268,28 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
     refreshInfo()
   }
   const stop = () => {
-    if (busy) void window.ct.aiCancel(busy.job)
+    if (!busy) return
+    // AI 还没读到的立即发送和排着的几句都不发：退回问框（task-irkps）
+    giveBack([...(busy.mids ?? []).filter((m) => !m.seen).map((m) => ({ text: m.text, mats: m.mats ?? [] })), ...(queued[id] ?? [])])
+    setQueued((x) => ({ ...x, [id]: [] }))
+    void window.ct.aiCancel(busy.job)
   }
+  /** 撤销、停止：退回问框（打着的字接在后面）；drop：撤销的是排着的第几条 */
+  const giveBack = (items: { text: string; mats: Material[] }[], drop?: number) => {
+    if (drop !== undefined) setQueued((x) => ({ ...x, [id]: (x[id] ?? []).filter((_, j) => j !== drop) }))
+    if (!items.length) return
+    const text = items.map((a) => a.text).join('\n\n')
+    c.restore(c.text.trim() ? `${text}\n\n${c.text}` : text, [...items.flatMap((a) => a.mats), ...c.plain()])
+  }
+  // 这一问答完了：排着的那句接着发
+  useEffect(() => {
+    const qs = queued[id] ?? []
+    if (busy || !qs.length) return
+    const [a, ...rest] = qs
+    setQueued((x) => ({ ...x, [id]: rest }))
+    void send(a!.text, a!.mats, id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!busy, (queued[id] ?? []).length, id])
   // 新的一段：正在答的那一问不掐，在原来那一段里接着答完
   const newChat = () => {
     setMenu(null)
@@ -384,7 +441,7 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
             </div>
           </>
         )}
-        {m.steps && <StepList steps={m.steps} />}
+        {(m.steps || m.mids) && <StepList steps={m.steps ?? []} mids={m.mids} />}
         {m.error ? (
           <div className="aerr">
             <span>{t('chatFailed', m.error)}</span>
@@ -476,7 +533,7 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
                 <EngineLogo id={pick?.engine} s={14} />
                 {info?.label}
               </div>
-              {live && <StepList steps={live.steps} />}
+              {live && <StepList steps={live.steps} mids={live.mids} />}
               {live?.text ? (
                 <div className="txt">
                   <Markdown text={live.text} />
@@ -541,6 +598,13 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
           sendDisabled={!c.text.trim() && !c.mats.length}
           onSend={() => void send(c.text, c.plain(), id, c.mentions)}
           onStop={stop}
+          // AI 在答时的两种发法（task-irkps）：问 AI 动手的（全能、只在库里）能立即发送；只聊天的一问没有步骤，只能排队
+          queue={{ onQueue: () => void send(c.text, c.plain(), id, c.mentions, 'queue'), only: ways.only, ...(ways.queueOnly ? { queueOnly: true } : {}), noImages: ways.noImages }}
+          above={<QueuedAsks items={(queued[id] ?? []).map((a) => ({ text: a.text, ...(midSendable(a.mats, ways.images) ? {} : { fixed: true }) }))} onCancel={(i) => giveBack([(queued[id] ?? [])[i]!], i)} onNow={busy && !ways.only && !ways.queueOnly ? (i) => {
+            const a = (queued[id] ?? [])[i]!
+            setQueued((x) => ({ ...x, [id]: (x[id] ?? []).filter((_, j) => j !== i) }))
+            void window.ct.aiInterject(busy.job, { id: newMid(a.text, 0).id, text: a.text, ...(a.mats.length ? { mats: a.mats } : {}) }).then((ok) => ok || setQueued((x) => ({ ...x, [id]: [...(x[id] ?? []), a] })))
+          } : null} testid="ct-queued" />}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()

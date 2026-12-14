@@ -1,7 +1,7 @@
 {
   "name": "@cn/today",
   "productName": "Canvas Today",
-  "version": "0.3.15",
+  "version": "0.3.16",
   "private": true,
   "main": "out/main/index.js",
   "scripts": {

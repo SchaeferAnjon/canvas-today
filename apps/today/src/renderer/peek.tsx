@@ -11,7 +11,7 @@ import type { TaskView } from '../shared/api'
 import { useActions } from './actions'
 import { inline } from './markdown'
 import { getData } from './store'
-import { Ic, useT } from './ui'
+import { Ic, OpenNoteIc, useT } from './ui'
 import { noteLabel } from './views'
 
 /** 按下 ⌘ / 按着 ⌘ 移到一条上，等多久才弹（⌘ 点别处、按 ⌘K 这种快捷键时鼠标正好停在一条上，不顺手弹出来常驻） */
@@ -173,7 +173,7 @@ export function Peek() {
             a.openNote(x.path, x.line)
           }}
         >
-          <Ic n="go-to-file" s={12} />
+          <OpenNoteIc s={14} />
           {t('peekOpen')}
         </button>
       </div>

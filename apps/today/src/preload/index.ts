@@ -44,6 +44,7 @@ const api: CtApi = {
   aiSchedule: (job) => ipcRenderer.invoke('ct:aiSchedule', job),
   aiScheduleAccept: (slots) => ipcRenderer.invoke('ct:aiScheduleAccept', slots),
   aiCancel: (job) => ipcRenderer.invoke('ct:aiCancel', job),
+  aiInterject: (job, mid) => ipcRenderer.invoke('ct:aiInterject', job, mid),
   aiBorrow: (id) => ipcRenderer.invoke('ct:aiBorrow', id),
   aiKeys: () => ipcRenderer.invoke('ct:aiKeys'),
   aiKeyDrop: (id) => ipcRenderer.invoke('ct:aiKeyDrop', id),

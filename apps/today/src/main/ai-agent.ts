@@ -10,12 +10,13 @@ import * as git from '@cn/git'
 import { aiWroteHead, chatLink } from '@cn/format'
 import { ENGINE_LABEL, pickLabel, type AiPick } from '@cn/ai-engines/shared'
 import type { EngineImage } from '@cn/ai-engines'
-import { hostAgent, runAgentTurn, vaultNotes } from '../../../notes/src/main/agent'
+import { hostAgent, interject, runAgentTurn, vaultNotes } from '../../../notes/src/main/agent'
 import { AI_BLOCK_RULE, aiBlockLine, TODO_REMIND_RULE } from '../../../notes/src/main/agent/modes'
 import { stepLabel } from '../../../notes/src/main/agent/tools'
 import { Vault as NotesVault } from '../../../notes/src/main/vault'
 import { wroteIn } from '../../../notes/src/shared/answer-lang'
-import type { AgentMode, TodayChatEvent, TodayStep, TodayTurnCommit } from '../shared/ai-agent'
+import type { Material } from '@cn/ai-chat/materials'
+import type { AgentMode, TodayChatEvent, TodayMid, TodayStep, TodayTurnCommit } from '../shared/ai-agent'
 import { type ChatCtx, type ChatReply, ctxText, fakeChatAnswer, historyText, readChat, type TodayMsg } from '../shared/ai-chat'
 import type { TaskView } from '../shared/api'
 import { INBOX_NOTE } from '../shared/brand'
@@ -98,11 +99,14 @@ export interface AgentAsk {
   lang: Lang
   signal: AbortSignal
   onEvent(e: TodayChatEvent): void
+  /** 这一问的 job（界面立即发送按它找这一问，task-irkps） */
+  job?: string
 }
 
 export interface AgentReply {
   text: string
   steps: TodayStep[]
+  mids?: TodayMid[]
   plan?: ChatReply
   commit?: TodayTurnCommit
   error?: string
@@ -217,6 +221,20 @@ export class TodayAgent {
     return git.revert(root, hash)
   }
 
+  /** 正在答的那几问（job →）：runAgentTurn 的编号、记下插进来的那一句 */
+  private jobs = new Map<string, { id: number; add(mid: { id: string; text: string; mats?: Material[] }): void }>()
+
+  /**
+   * AI 干活时立即发送（task-irkps，和画布笔记同一个收件箱）：交给 job 那一问；先记下（第几步后面），引擎不收（这一问结束了、这家只能排队）就拿掉、回 false
+   */
+  async interject(job: string, mid: { id: string; text: string; mats?: Material[] }): Promise<boolean> {
+    const j = this.jobs.get(job)
+    if (!j) return false
+    const ok = await interject(j.id, mid)
+    if (ok) j.add(mid)
+    return ok
+  }
+
   /** 跑一轮：画布笔记的 runAgentTurn，字、步骤一路发给界面 */
   async ask(o: AgentAsk): Promise<AgentReply> {
     const v = this.vault()
@@ -234,6 +252,10 @@ export class TodayAgent {
     const model = process.env.CT_AI_MODEL || o.pick.model
     const effort = process.env.CT_AI_EFFORT || o.pick.effort
     const history = session ? '' : historyText(o.before)
+    // 立即发送（task-irkps，和画布笔记同一套：收件箱在 runAgentTurn 里）：记下这一问插进来的几句，读到了改「第 N 步后」
+    const mids: TodayMid[] = []
+    const sendMids = () => o.onEvent({ type: 'mids', mids: mids.map((m) => ({ ...m })) })
+    if (o.job) this.jobs.set(o.job, { id, add: (mid) => (mids.push({ ...mid, after: steps.length, seen: false }), sendMids()) })
     const put = (st: TodayStep) => {
       const i = steps.findIndex((x) => x.id === st.id)
       if (i < 0) steps.push(st)
@@ -259,7 +281,18 @@ export class TodayAgent {
         subject: o.text,
         aiWrote: wrote,
         emit: (e) => {
-          if (e.type === 'text') return
+          if (e.type === 'mid-seen') {
+            const m = mids.find((x) => x.id === e.id)
+            if (m && !m.seen) Object.assign(m, { seen: true, after: steps.length })
+            return sendMids()
+          }
+          if (e.type === 'mid-back') {
+            const back = mids.filter((x) => e.ids.includes(x.id))
+            mids.splice(0, mids.length, ...mids.filter((x) => !e.ids.includes(x.id)))
+            sendMids()
+            return o.onEvent({ type: 'back', items: back.map((x) => ({ text: x.text, mats: x.mats ?? [] })) })
+          }
+          if (e.type !== 'tool') return
           put({ id: e.id, label: e.label, ...(e.code ? { code: e.code } : {}), status: e.status, ...(e.detail ? { detail: e.detail } : {}) })
         },
         run: {
@@ -283,8 +316,11 @@ export class TodayAgent {
       const commit = r.commit ? { hash: r.commit.hash, files: Object.entries(r.kinds).map(([path, kind]) => ({ path, kind })) } : undefined
       // 停下了：已经做了的照样提交了（能撤回），不算出错
       const error = r.error && r.error !== '停下了' ? r.error : undefined
-      return { text, steps, ...(plan ? { plan } : {}), ...(commit ? { commit } : {}), ...(error ? { error } : {}) }
+      // 交出去了、没回报读到的（OpenCode 最后一步那种）算读到了
+      for (const m of mids) if (!m.seen) Object.assign(m, { seen: true, after: Math.max(m.after, steps.length) })
+      return { text, steps, ...(mids.length ? { mids } : {}), ...(plan ? { plan } : {}), ...(commit ? { commit } : {}), ...(error ? { error } : {}) }
     } finally {
+      if (o.job) this.jobs.delete(o.job)
       o.signal.removeEventListener('abort', stop)
       this.live.delete(id)
     }
