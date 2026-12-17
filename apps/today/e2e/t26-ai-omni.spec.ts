@@ -10,7 +10,7 @@ import { expect, type Page, test } from '@playwright/test'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { commits, launch, row } from './app'
+import { commits, expectRulesCommit, launch, row } from './app'
 import { CAL_SEED, VAULT } from './fixtures'
 import { solidPng } from '../../notes/e2e/fixtures/png'
 
@@ -96,8 +96,9 @@ test('全能开着问「找整个电脑」：读整个库、读两周以外的�
     expect(now.startsWith(inbox.trimEnd())).toBe(true)
     expect(now).toContain(NEW_TODO)
     const log = commits(run.vault)
-    expect(log.length).toBe(before + 1)
+    expect(log.length).toBe(before + 2)
     expect(log[0]).toBe(`AI：${ASK}`)
+    expectRulesCommit(run.vault, 1)
     await expect(a.locator('[data-part="这一轮的改动"] .ah')).toContainText('已修改 1 个文件一次提交 · 可撤销')
     await expect(a.locator('.ct-files li')).toHaveText(['改收件箱/待办.md'])
     // 中间的清单里看得到这一条
@@ -136,7 +137,8 @@ test('删除类命令也不问（同画布笔记 Mac 桌面）：直接删、没
     await expect(a.locator('.txt')).toContainText('好了。')
     expect(existsSync(join(run.vault, '写作/旧草稿.md'))).toBe(false)
     await expect(a.locator('.ct-files li')).toHaveText(['删写作/旧草稿.md'])
-    expect(commits(run.vault).length).toBe(before + 1)
+    expect(commits(run.vault).length).toBe(before + 2)
+    expectRulesCommit(run.vault, 1)
     await page.screenshot({ path: join(process.env.CT_SHOTS ?? tmpdir(), 'omni-delete-no-ask.png') })
     await a.locator('[data-part="这一轮的改动"]').getByRole('button', { name: '撤销' }).click()
     await expect.poll(() => existsSync(join(run.vault, '写作/旧草稿.md'))).toBe(true)

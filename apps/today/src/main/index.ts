@@ -36,6 +36,7 @@ import { addSubtasks, addTask, applyEdit, applyPlan, ensureTaskId, newList, setT
 import { saveShots } from './quick-attach'
 import { TodayChats } from './ai-chat'
 import { TodayAgent } from './ai-agent'
+import { configChanged } from '../../../notes/src/main/agent'
 import { type AgentMode, modeOf, omniState, type TodayChatEvent } from '../shared/ai-agent'
 import type { EngineId } from '../../../notes/src/shared/agent'
 import { chatPlace } from '../shared/ai-chat'
@@ -863,6 +864,11 @@ function registerIpc() {
     const p = chats.pickFor(v.root, chatId(id))
     const c = await chatCtx()
     return { engines: chats.engineList(), pick: p.pick, own: p.own, label: p.label, seen: { ...seenOf(c), cal: !!calendar?.state().active }, omni: omniNow(), mode: modeFor(p.pick.engine).mode }
+  })
+  // 这段对话开的时候以后，用户改了这一家的哪几个配置文件（和画布笔记 ai:cfg:changed 同一份）：问框上方「配置已更改 · 新对话起生效」
+  ipcMain.handle('ct:chatCfgChanged', (_e, id: unknown) => {
+    const cid = chatId(id)
+    return configChanged({ key: chatPlace(cid), label: cid }, chats.pickFor(needVault().root, cid).pick.engine)
   })
   // 输入框下面的全能开关：记在画布今日自己的设置里（之后不再跟画布笔记的那个开关）
   ipcMain.handle('ct:chatOmni', (_e, on: unknown) => {

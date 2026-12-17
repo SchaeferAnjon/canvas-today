@@ -26,8 +26,8 @@ export const AI_SOURCES: Table = {
   '不是有效的 API Key：粘贴完整内容，不含空格': 'That doesn’t look like an API key. Paste the whole string, without spaces',
 
   // ---------- AI 栏：没接 AI ----------
-  '输入消息，/ 命令，@ 引用笔记': 'Ask AI, / for commands, @ to cite notes',
-  '向 {name} 提问，/ 命令，@ 引用笔记': 'Ask {name}, / for commands, @ to cite notes',
+  '输入消息，/ 技能和命令，@ 引用笔记': 'Ask AI, / for skills and commands, @ to cite notes',
+  '向 {name} 提问，/ 技能和命令，@ 引用笔记': 'Ask {name}, / for skills and commands, @ to cite notes',
   '未连接 AI：在设置 › AI 添加 API Key 或 Claude Code': 'No AI connected yet. Available once you add an API key or Claude Code',
   '未连接 AI': 'No AI yet',
 
@@ -119,7 +119,6 @@ export const AI_SOURCES: Table = {
   '添加引擎': 'Add a provider',
   '填写 API Key：验证通过后保存': 'Add an API key: it’s checked first and saved only if it works',
   '本机模型，免费': 'Models on this Mac, free',
-  '不想让它自己整理：设置 › 梦游 里关。': 'Don’t want it tidying on its own? Turn it off in Settings › Dreaming.',
   // ---------- 问 AI 时 Claude Code 没登录、没装（LoginCard，首次问AI引导登录） ----------
   'Claude Code 尚未登录': 'Claude Code isn’t signed in',
   '本机未安装 Claude Code': 'Claude Code isn’t installed on this Mac',

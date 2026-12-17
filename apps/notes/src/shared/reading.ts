@@ -44,8 +44,10 @@ export interface ReadingThread {
    * none 没定位（page 0，记进笔记「没定位的问答」一节，回答下面给「放到第 N 页」）；moved 没定准、用户「放到第 N 页」挪过来的（笔记里不写来源行）
    */
   found?: 'ocr' | 'view' | 'none' | 'moved'
-  /** 视频问框带过来的那一处（adoptVideoQa）：问框记进的那篇 AI 笔记，在这里接着问的也记进它 */
+  /** 视频问框带过来的那一处（adoptVideoQa）：问框记进的那篇 AI 笔记，在这里接着问的也记进它；课件桥问的：课件对应的那篇（能力里有「记录到笔记」时） */
   note?: string
+  /** 课件桥（task-1n6dq 第二期）：在课件哪张卡片上问的（卡片的 id、第几步、那一步的标题、那一步的字，给 AI 看） */
+  bridge?: { card: string; n: number; title: string; text?: string }
 }
 
 export interface ReadingMsg {
@@ -220,6 +222,8 @@ export interface AskResult {
   used?: AnswerUsed
   /** 这一轮 AI 记下的记忆：回答下面「已记住：……」 */
   remembered?: Remembered[]
+  /** 答完以后回答头上那一行（同 TurnResult.by） */
+  by?: string
 }
 
 /** 边答边给：字，和动手的每一步（同 AI 对话的 AiEvent） */
@@ -350,6 +354,8 @@ export interface CnReadingApi extends CnAiNoteApi {
   saveHlKinds(kinds: HlKind[]): Promise<HlKind[]>
   hlAdd(req: HlAddRequest): Promise<{ id: string }>
   hlSet(pdf: string, id: string, key: string): Promise<void>
+  /** 改一道线的笔记（「划线笔记」那一段里的一条；写空了删掉） */
+  hlNote(pdf: string, id: string, body: string): Promise<void>
   hlRemove(pdf: string, id: string): Promise<void>
   hlCount(key: string): Promise<number>
   hlRename(key: string, name: string): Promise<number>
@@ -369,6 +375,8 @@ export interface CnReadingApi extends CnAiNoteApi {
   cropGaps(pdf: string): Promise<{ note: string; gaps: { id: string; page: number; rect?: [number, number, number, number]; have?: string }[]; missing: number }>
   /** 补好的图写进库、插进笔记那几段，一次提交；返回补上了几张 */
   cropFill(pdf: string, items: { id: string; page: number; png?: Uint8Array; have?: string; w?: number }[]): Promise<number>
+  /** 重新截图：打不开的「我框的」图照框重截，写到链接指的那个文件（task-up6cz）；回写了没有（那个文件已经有了是 false） */
+  cropRetake(pdf: string, to: string, png: Uint8Array): Promise<boolean>
   /** 贴进来的截图（pasted/ 里的名字）里认出的字（macOS Vision）；认不出是空的 */
   ocr(name: string): Promise<string>
   /** 新的一处问的地方：给它一个完整对话的路径 */

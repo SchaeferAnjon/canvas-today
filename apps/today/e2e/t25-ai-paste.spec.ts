@@ -68,7 +68,8 @@ test('贴图：⌘V 真剪贴板、拖进来、第 5 张提示上限、删一张
     // 1. 剪贴板里真放一张图，⌘V（这台 Mac 的剪贴板先整个记下来，贴完放回去）
     await run.app.evaluate(async ({ clipboard, ClipboardItem }, b64) => {
       const keep: InstanceType<typeof ClipboardItem>[] = []
-      for (const it of await clipboard.read()) keep.push(new ClipboardItem(Object.fromEntries(await Promise.all(it.types.map(async (t) => [t, await it.getType(t)] as const))) as Record<string, Blob>))
+      // 剪贴板空着时也会读出一项，没有任何类型，建不成 ClipboardItem：不用记
+      for (const it of await clipboard.read()) if (it.types.length) keep.push(new ClipboardItem(Object.fromEntries(await Promise.all(it.types.map(async (t) => [t, await it.getType(t)] as const))) as Record<string, Blob>))
       ;(globalThis as unknown as { ctClipKeep: unknown }).ctClipKeep = keep
       await clipboard.write([new ClipboardItem({ 'image/png': new Blob([new Uint8Array(Buffer.from(b64, 'base64'))], { type: 'image/png' }) })])
     }, PNGS[0]!.toString('base64'))

@@ -21,7 +21,7 @@ export type BarOut = 'note' | 'answer'
 /** 写到哪：改这一篇、新建放在旁边、新建进收件箱、只回答 */
 export type Write = 'inplace' | 'beside' | 'inbox' | 'answer'
 /** 小标签：w 是改（黄底），nw 是新建（绿底），没有是灰底（只回答、只列出来、说明） */
-export type TagKind = 'w' | 'nw'
+export type TagKind = 'w' | 'nw' | 'def'
 export type Tag = readonly [string, TagKind?]
 
 export interface Builtin {
@@ -300,6 +300,8 @@ export interface AiCmd {
    * 点了替你发的那句是 prompt（{这条回答} 这些空），没有 prompt 的（从我的命令里挑的）照勾着的规矩
    */
   reply?: { where: ReplyPlace[]; out: ReplyOut }
+  /** 这条是技能（task-1n6dq，和「我的命令」合成一套）：存在库里 .claude/skills/<slug>/SKILL.md，不在命令.json */
+  skill?: { slug: string; run: 'chat' | 'cmd'; version: number; enabled: boolean; description: string }
 }
 
 // 不翻：键，画的地方 t(n, { ctx: '在哪能用' })
@@ -507,7 +509,7 @@ export function normalizeSlash(raw: unknown): SlashConfig {
 }
 
 const itemOfBuiltin = (b: Builtin): SlashItem => ({ id: b.id, name: b.name, desc: b.desc, tags: b.tags, ...(b.icon ? { icon: b.icon } : {}), builtin: b })
-export const itemOfMine = (c: AiCmd): SlashItem => ({ id: c.id, name: c.name, desc: c.desc, tags: tagsOf(c), mine: c })
+export const itemOfMine = (c: AiCmd): SlashItem => ({ id: c.id, name: c.name, desc: c.desc, tags: c.skill?.run === 'chat' ? [] : tagsOf(c), mine: c })
 
 /** 按换过的顺序排：排过的在前（照排的先后），没排过的照原来的先后接在后面 */
 export function ordered<T extends { id: string }>(items: readonly T[], order: readonly string[]): T[] {
@@ -526,7 +528,7 @@ export function ordered<T extends { id: string }>(items: readonly T[], order: re
  * 一组空了不画，「我的命令」空着时写一行为什么（还没存过、在这里用不了）。q 是打的字（去掉 /），打了字只留名字对得上的，不写那行灰字。
  * here：这一篇那一组按它列；also：别的也算「在这里」的（右栏开着网页、视频时，「在哪能用」选了网页的命令也能用）
  */
-export function slashGroups(o: { here: Ctx; also?: readonly Ctx[]; q: string; mine: readonly AiCmd[]; slash: SlashConfig }): SlashGroup[] {
+export function slashGroups(o: { here: Ctx; also?: readonly Ctx[]; q: string; mine: readonly AiCmd[]; slash: SlashConfig; def?: string | null }): SlashGroup[] {
   const q = o.q.trim()
   const lower = q.toLowerCase()
   const hit = (name: string) => {
@@ -539,18 +541,25 @@ export function slashGroups(o: { here: Ctx; also?: readonly Ctx[]; q: string; mi
   const active = new Set<Ctx>([o.here, ...(o.also ?? [])])
   const usable = o.mine.filter((c) => usableIn(c, active))
   const mine = ordered(usable.filter((c) => !hidden.has(c.id) && hit(c.name)).map(itemOfMine), o.slash.order)
+  // 这个文件夹的默认技能（task-1n6dq 第二期，def 是技能的 slug）：排第一，带小标「默认」
+  const d = o.def ? mine.findIndex((x) => x.mine?.skill?.slug === o.def) : -1
+  if (d >= 0) {
+    const [x] = mine.splice(d, 1)
+    // 不翻：小标的键，画的时候 t()
+    mine.unshift({ ...x!, tags: [['默认', 'def'], ...x!.tags] })
+  }
   let ph: string | undefined
   if (!q && !mine.length) {
     const shown = o.mine.filter((c) => !hidden.has(c.id))
-    if (!o.mine.length) ph = t('尚无命令：在 AI 对话中点「存储为命令」后显示在此处')
+    if (!o.mine.length) ph = t('尚无技能：在 AI 回答的 ⋯ 中点「存储为技能…」，或对 AI 说「保存为技能」')
     else if (shown.length === 1 && !usable.length) ph = t('「{name}」在此处不可用：仅适用于{where}', { name: shown[0]!.name, where: whereText(shown[0]!.where) || t('别处') })
-    else if (shown.length > 1 && !usable.length) ph = t('{n} 条命令在此处均不可用：仅适用于{where}', { n: shown.length, where: whereText([...new Set(shown.flatMap((c) => c.where))]) })
+    else if (shown.length > 1 && !usable.length) ph = t('{n} 个技能在此处均不可用：仅适用于{where}', { n: shown.length, where: whereText([...new Set(shown.flatMap((c) => c.where))]) })
   }
   const title = ctxTitle(o.here)
   const here = title ? ordered(BUILTINS.filter((b) => !b.lib && b.ctx.includes(o.here) && !hidden.has(b.id) && hit(b.name)).map(itemOfBuiltin), o.slash.order) : []
   const lib = ordered(BUILTINS.filter((b) => b.lib && !hidden.has(b.id) && hit(b.name)).map(itemOfBuiltin), o.slash.order)
   const groups: SlashGroup[] = [
-    { key: 'mine', title: t('我的命令'), items: mine, ...(ph ? { ph } : {}) },
+    { key: 'mine', title: t('技能'), items: mine, ...(ph ? { ph } : {}) },
     { key: 'here', title: title ?? '', items: here },
     { key: 'lib', title: t('整个库'), items: lib },
   ]
@@ -624,7 +633,7 @@ export interface Impact {
 export const draftName = (title: string) => `${title}：整理稿` // 不翻：写进库里的文件名
 
 export function impactOf(m: ImpactInput): Impact {
-  const name = m.name.trim() || t('我的命令', { ctx: '名字' })
+  const name = m.name.trim() || t('新技能')
   const w = m.write
   const places: string[] = []
   if (m.where.includes('doc')) places.push(t('文档里打 /'))

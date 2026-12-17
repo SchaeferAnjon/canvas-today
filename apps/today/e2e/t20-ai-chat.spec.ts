@@ -308,3 +308,26 @@ test('VS Code 风格：设置开成中间一个标签，点原来那一页退到
     await run.close()
   }
 })
+
+test('排着的那句轮到时，输入框里正打着的下一句不动（task-v48ke）', async () => {
+  const run = await launch({ env: { ...AI, CT_AI_FAKE_MS: '2500' } })
+  const { page } = run
+  try {
+    await openAi(page)
+    const p = panel(page)
+    const ta = p.locator('.aim-in textarea')
+    await say(page, '今天先做哪件')
+    await expect(p.locator('.thinking')).toBeVisible()
+    await ta.fill('排着的第二句')
+    await ta.press('Tab')
+    await expect(p.getByTestId('ct-queued')).toHaveText(/排队中：排着的第二句/)
+    await ta.focus()
+    await page.keyboard.insertText('第三句打到一半')
+    await expect(p.locator('.aim-u')).toHaveText(['今天先做哪件', '排着的第二句'], { timeout: 20_000 })
+    await page.waitForTimeout(300)
+    await expect(ta).toHaveValue('第三句打到一半')
+    await expect(ta).toBeFocused()
+  } finally {
+    await quit(run)
+  }
+})

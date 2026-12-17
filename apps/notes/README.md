@@ -2,6 +2,7 @@
 
 Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文件原样拷自 [SchaeferAnjon/canvas-notes](https://github.com/SchaeferAnjon/canvas-notes) 的同一路径（导出时顺着 Canvas Today 源码的 import 自动找出来的）。要改请去那边改，这里在下一次导出时会被换掉。
 
+- `apps/notes/e2e/fixtures/fake-home.ts`
 - `apps/notes/e2e/fixtures/png.ts`
 - `apps/notes/plugins/clip/shared.ts`
 - `apps/notes/plugins/course-notes/manifest.json`
@@ -15,6 +16,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/agent/context.ts`
 - `apps/notes/src/main/agent/doc-board-ops.ts`
 - `apps/notes/src/main/agent/fake-engine.ts`
+- `apps/notes/src/main/agent/follow.ts`
 - `apps/notes/src/main/agent/index.ts`
 - `apps/notes/src/main/agent/links.ts`
 - `apps/notes/src/main/agent/mcp-server.ts`
@@ -39,6 +41,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/crash-watch.ts`
 - `apps/notes/src/main/ctx-menu.ts`
 - `apps/notes/src/main/diff.ts`
+- `apps/notes/src/main/dream-fake.ts`
 - `apps/notes/src/main/dream-judge.ts`
 - `apps/notes/src/main/dream-ledger.ts`
 - `apps/notes/src/main/dream-links.ts`
@@ -48,7 +51,11 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/files.ts`
 - `apps/notes/src/main/folder-ops.ts`
 - `apps/notes/src/main/git-retry.ts`
+- `apps/notes/src/main/html-fit.ts`
 - `apps/notes/src/main/html-nav.ts`
+- `apps/notes/src/main/ink-read.ts`
+- `apps/notes/src/main/ink-text.ts`
+- `apps/notes/src/main/ink.ts`
 - `apps/notes/src/main/katex-inline.ts`
 - `apps/notes/src/main/left.ts`
 - `apps/notes/src/main/mindmap/vision.ts`
@@ -56,7 +63,9 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/mobile-ai/protocol.ts`
 - `apps/notes/src/main/note-attach.ts`
 - `apps/notes/src/main/note-content.ts`
+- `apps/notes/src/main/ocr.ts`
 - `apps/notes/src/main/pasted.ts`
+- `apps/notes/src/main/peek-keys.ts`
 - `apps/notes/src/main/personal.ts`
 - `apps/notes/src/main/pins.ts`
 - `apps/notes/src/main/plugins/ai-tools.ts`
@@ -69,6 +78,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/main/test-mode.ts`
 - `apps/notes/src/main/themes.ts`
 - `apps/notes/src/main/updater.ts`
+- `apps/notes/src/main/vault-rules.ts`
 - `apps/notes/src/main/vault.ts`
 - `apps/notes/src/main/video/index.ts`
 - `apps/notes/src/main/video/log.ts`
@@ -151,6 +161,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/ai-chats.ts`
 - `apps/notes/src/shared/ai-cmds.ts`
 - `apps/notes/src/shared/ai-errors.ts`
+- `apps/notes/src/shared/ai-fig.ts`
 - `apps/notes/src/shared/ai-logo.ts`
 - `apps/notes/src/shared/ai-note.ts`
 - `apps/notes/src/shared/answer-lang.ts`
@@ -164,16 +175,21 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/categories.ts`
 - `apps/notes/src/shared/chrome-ext.ts`
 - `apps/notes/src/shared/cite-rule.ts`
+- `apps/notes/src/shared/clash.ts`
 - `apps/notes/src/shared/cmd-keys.ts`
 - `apps/notes/src/shared/cmd-run.ts`
 - `apps/notes/src/shared/cmd-table.ts`
 - `apps/notes/src/shared/commands.ts`
+- `apps/notes/src/shared/course-bridge.ts`
 - `apps/notes/src/shared/crash.ts`
 - `apps/notes/src/shared/ctx-menu.ts`
 - `apps/notes/src/shared/diff.ts`
 - `apps/notes/src/shared/distill.ts`
 - `apps/notes/src/shared/dream-judge.ts`
+- `apps/notes/src/shared/dream-line.ts`
+- `apps/notes/src/shared/dream-say.ts`
 - `apps/notes/src/shared/dream-settings.ts`
+- `apps/notes/src/shared/dream-week.ts`
 - `apps/notes/src/shared/engine-logo-html.ts`
 - `apps/notes/src/shared/episodes.ts`
 - `apps/notes/src/shared/ext-privacy.ts`
@@ -214,6 +230,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/i18n/en/decor.ts`
 - `apps/notes/src/shared/i18n/en/doc.ts`
 - `apps/notes/src/shared/i18n/en/dream-judge.ts`
+- `apps/notes/src/shared/i18n/en/dream-report.ts`
 - `apps/notes/src/shared/i18n/en/editor.ts`
 - `apps/notes/src/shared/i18n/en/feeds.ts`
 - `apps/notes/src/shared/i18n/en/feynman-after.ts`
@@ -221,6 +238,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/i18n/en/file-text.ts`
 - `apps/notes/src/shared/i18n/en/find.ts`
 - `apps/notes/src/shared/i18n/en/folder.ts`
+- `apps/notes/src/shared/i18n/en/follow.ts`
 - `apps/notes/src/shared/i18n/en/growth.ts`
 - `apps/notes/src/shared/i18n/en/ink.ts`
 - `apps/notes/src/shared/i18n/en/mcp.ts`
@@ -240,6 +258,8 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/i18n/en/settings.ts`
 - `apps/notes/src/shared/i18n/en/shell.ts`
 - `apps/notes/src/shared/i18n/en/side.ts`
+- `apps/notes/src/shared/i18n/en/skill-use.ts`
+- `apps/notes/src/shared/i18n/en/skills.ts`
 - `apps/notes/src/shared/i18n/en/vault.ts`
 - `apps/notes/src/shared/i18n/en/voice.ts`
 - `apps/notes/src/shared/i18n/en/web.ts`
@@ -265,9 +285,13 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/search.ts`
 - `apps/notes/src/shared/sel-bar.ts`
 - `apps/notes/src/shared/sidebar.ts`
+- `apps/notes/src/shared/skill-use.ts`
+- `apps/notes/src/shared/skills.ts`
 - `apps/notes/src/shared/sources.ts`
 - `apps/notes/src/shared/test-clock.ts`
+- `apps/notes/src/shared/timeline.ts`
 - `apps/notes/src/shared/vault-roles.ts`
+- `apps/notes/src/shared/vault-rules.ts`
 - `apps/notes/src/shared/video-api.ts`
 - `apps/notes/src/shared/video.ts`
 - `apps/notes/src/shared/vscode-theme.ts`

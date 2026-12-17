@@ -4,13 +4,14 @@
  *
  * 开关听谁的（优先级从高到低）：画布今日自己切过（settings.json 的 omni）> 画布笔记 设置 › AI 的全能模式（userData/ai/settings.json 的 omni）> 默认开。
  * 全能模式开着、AI 引擎是本机的命令行（Claude Code、Codex、Gemini、OpenCode）：读写整台 Mac 的文件、搜整台电脑、跑命令、上网，
- * 和画布笔记 Mac 桌面一样不停下来问，删除、推送也不问（2026-11-25 偏好「桌面全能模式不问」；先问的只有画布笔记手机远程那一路 stepDanger）。
+ * 问不问和画布笔记 Mac 桌面一样：软件自己不加「每步先问」，Claude Code 照用户自己的权限设置走，那边要问的画在回答下面（TodayStep 的 risk、choices）。
  * 关着：只在库里，能读整个库的待办和笔记、新建待办、改待办、改笔记；不跑命令、不上网、不看库外。
  * 排日程（改日子、钟点、优先级、拆小步）两种模式都走 today_plan：出改动卡 + 日历预览，收下才写（调度照给用户的方案推荐定的）。
  */
 import { isCli } from '@cn/ai-engines/shared'
 import type { EngineId } from '../../../notes/src/shared/agent'
 import type { Material } from '@cn/ai-chat/materials'
+import type { AskChoice, AskRisk } from '@cn/ai-chat/ask'
 
 /** 这一问怎么跑：omni 全能，vault 只在库里（关着），none 这一家不能动手（API Key、本机模型：照旧只排日程） */
 export type AgentMode = 'omni' | 'vault' | 'none'
@@ -40,6 +41,9 @@ export interface TodayStep {
   code?: string
   status: 'run' | 'ok' | 'err' | 'ask'
   detail?: string
+  /** status 是 ask：停下来等用户的是哪一下；选择题带着题目和选项（回答下面照它画按钮，@cn/ai-chat 的 AskBar） */
+  risk?: AskRisk
+  choices?: AskChoice[]
 }
 
 /** 这一轮 AI 动手改了的：一次提交（撤回就是撤这一次），改了哪几个文件（路径 → 新、改、删…） */

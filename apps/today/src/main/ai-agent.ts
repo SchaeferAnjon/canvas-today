@@ -1,7 +1,7 @@
 /**
  * 画布今日右栏 AI 的全能模式（2026-11-25 用户：「打开这个功能」）：直接用画布笔记的 agent 跑（apps/notes/src/main/agent 的 hostAgent + runAgentTurn，
- * 这一版不搬成共用包），同一套工具、同一套全能模式、一轮改动一次提交、能撤回；和画布笔记 Mac 桌面一样不停下来问（2026-11-25 偏好「桌面全能模式不问」：
- * 删除、推送这些也不问，不给 runAgentTurn confirm；要点头的只有画布笔记手机远程那一路）。
+ * 这一版不搬成共用包），同一套工具、同一套全能模式、一轮改动一次提交、能撤回；问不问和画布笔记 Mac 桌面一样：
+ * 软件自己不加「每步先问」（不给 runAgentTurn confirm），Claude Code 照用户自己的权限设置走，那边要问的、AI 出的选择题画在回答下面（AskBar，task-hamet）。
  * 画布今日没有白板、文档、网页那几栏：画布笔记的工具只留库里的那几样，加两样自己的：today_tasks（整个库的待办）、today_plan（排日程出改动卡）。
  * 开关、模式、给界面的样子见 shared/ai-agent.ts。
  */
@@ -10,7 +10,7 @@ import * as git from '@cn/git'
 import { aiWroteHead, chatLink } from '@cn/format'
 import { ENGINE_LABEL, pickLabel, type AiPick } from '@cn/ai-engines/shared'
 import type { EngineImage } from '@cn/ai-engines'
-import { hostAgent, interject, runAgentTurn, vaultNotes } from '../../../notes/src/main/agent'
+import { cfgStampNow, hostAgent, interject, runAgentTurn, vaultNotes } from '../../../notes/src/main/agent'
 import { AI_BLOCK_RULE, aiBlockLine, TODO_REMIND_RULE } from '../../../notes/src/main/agent/modes'
 import { stepLabel } from '../../../notes/src/main/agent/tools'
 import { Vault as NotesVault } from '../../../notes/src/main/vault'
@@ -264,6 +264,8 @@ export class TodayAgent {
     }
     let text = ''
     try {
+      // 这段对话开的时候的配置戳（和画布笔记一样）：以后用户改了规矩、技能这些，问框上方出「配置已更改 · 新对话起生效」
+      const stamp = await cfgStampNow(o.pick.engine, v.root)
       const prompt = [
         todayModeLine({ mode: o.mode, engineLabel: ENGINE_LABEL[o.pick.engine], root: v.root, computer, said: o.text, lang: o.lang }),
         aiBlockLine(aiWroteHead(wrote)),
@@ -293,7 +295,7 @@ export class TodayAgent {
             return o.onEvent({ type: 'back', items: back.map((x) => ({ text: x.text, mats: x.mats ?? [] })) })
           }
           if (e.type !== 'tool') return
-          put({ id: e.id, label: e.label, ...(e.code ? { code: e.code } : {}), status: e.status, ...(e.detail ? { detail: e.detail } : {}) })
+          put({ id: e.id, label: e.label, ...(e.code ? { code: e.code } : {}), status: e.status, ...(e.detail ? { detail: e.detail } : {}), ...(e.risk ? { risk: e.risk } : {}), ...(e.choices ? { choices: e.choices } : {}) })
         },
         run: {
           prompt,
@@ -311,6 +313,7 @@ export class TodayAgent {
       })
       const s = r.outcome?.session ?? r.session
       if (s) this.chats.store.setSession(v.root, o.place, o.pick.engine, s, TODAY_AGENT_VERSION)
+      if (s && stamp) this.chats.store.setCfg(v.root, o.place, o.pick.engine, stamp)
       text = (r.outcome?.text || text).replace(/\n{3,}/g, '\n\n').trim()
       const plan = this.live.get(id)?.plan
       const commit = r.commit ? { hash: r.commit.hash, files: Object.entries(r.kinds).map(([path, kind]) => ({ path, kind })) } : undefined

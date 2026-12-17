@@ -13,7 +13,9 @@ import { existsSync, type FSWatcher, readdirSync, readFileSync, statSync, watch 
 import { mkdir, unlink } from 'node:fs/promises'
 import { dirname, join, relative, sep } from 'node:path'
 import { atomicWrite } from '@cn/atomic'
-import type { AnswerUsed, UsedRow } from '@cn/ai-chat/host'
+import { ensureVaultRules, vaultRulesView } from './vault-rules'
+import { followUser } from './agent/follow'
+import type { AnswerUsed } from '@cn/ai-chat/host'
 import { AI_DIR, PROMPTS, type PromptDef, promptDef, promptPath, textHash } from '../shared/prompts'
 import {
   appendMemory,
@@ -21,25 +23,33 @@ import {
   customLine,
   editMemory,
   type Feature,
+  folderDropped,
+  headOf,
+  MEMORY_MAX,
+  promptEdited,
+  promptKept,
+  promptReset,
   FOLDER_FILE,
   folderChain,
   folderFile,
-  folderLine,
   importMemories,
   type Memory,
   MEMORY_PATH,
-  memoriesLine,
   memoryLine,
   memoryRefusal,
+  mergePersonal,
   normalizePersonal,
-  ownUsed,
+  type PersonalPatch,
   type PersonalSettings,
   type PersonalSnapshot,
+  personalJson,
   type PersonalPrompt,
   parseMemories,
   SETTINGS_PATH,
 } from '../shared/personal'
-import { t } from '../shared/i18n'
+import { t, tv } from '../shared/i18n'
+import { folderSkillLine, folderSkillOf, withFolderSkill, withFolderText } from '../shared/skill-use'
+import { parseSkillMd, skillPath, slugProblem } from '../shared/skills'
 
 export interface PersonalDeps {
   root(): string | null
@@ -118,7 +128,7 @@ export function personalSettings(): PersonalSettings {
 /** 改开关：只合进去改的那几项，写回 设置.json（两格缩进，好读、好合并） */
 async function patchSettings(f: (s: PersonalSettings) => PersonalSettings) {
   const next = f(personalSettings())
-  await writeRel(SETTINGS_PATH, JSON.stringify(next, null, 2) + '\n')
+  await writeRel(SETTINGS_PATH, personalJson(next))
 }
 
 // ---------- 提示词 ----------
@@ -163,17 +173,29 @@ export function folderRules(path: string | null | undefined): { folder: string; 
   const out: { folder: string; text: string }[] = []
   for (const f of folderChain(path)) {
     if (off[f] === false) continue
-    const text = (readRel(folderFile(f)) ?? '').trim()
+    // 开头「技能: …」那几行不交给 AI（默认技能另起一段，folderSkillFor）
+    const text = folderSkillOf(readRel(folderFile(f)) ?? '').text.trim()
     if (text) out.push({ folder: f, text })
   }
   return out
 }
 
-/** 记忆最多带多少条进一问（太长费钱；新的在后面，取最近的） */
-const MEMORY_MAX = 60
+/**
+ * 这一篇往上最近一层设了默认技能的文件夹（task-1n6dq 第二期）：文件夹指令关着的那一层不算；技能不在库里、关着的不算。
+ * 默认技能存在 .AI 指令.md 开头（「技能: lab-courseware」），跟着文件夹走
+ */
+export function folderSkillFor(path: string | null | undefined): { folder: string; slug: string; name: string; description: string; version: number } | null {
+  const off = personalSettings().folders
+  for (const f of folderChain(path).reverse()) {
+    if (off[f] === false) continue
+    const slug = folderSkillOf(readRel(folderFile(f)) ?? '').skill
+    if (!slug || slugProblem(slug)) continue
+    const s = parseSkillMd(slug, readRel(skillPath(slug)) ?? '')
+    if (s?.enabled) return { folder: f, slug, name: s.name, description: s.description, version: s.version }
+  }
+  return null
+}
 
-/** 开头一句（列表的「- 」不要） */
-const firstLine = (s: string) => s.split('\n').map((l) => l.trim().replace(/^[-*]\s+/, '')).find(Boolean)?.slice(0, 80) ?? ''
 
 /**
  * 一问最前面的那几段：自定义指令、文件夹指令（chat、pdf 这类有当前文档的）、记忆（AI 对话、读 PDF、iPhone / iPad），
@@ -182,31 +204,23 @@ const firstLine = (s: string) => s.split('\n').map((l) => l.trim().replace(/^[-*
  */
 export function personalHead(feature: Feature, path: string | null | undefined, o: { memory?: boolean; usesLabel?: string } = {}): { text: string; used: AnswerUsed } {
   const s = personalSettings()
-  const rows: UsedRow[] = []
-  const parts: string[] = []
-  const custom = customFor(feature)
-  if (custom) {
-    parts.push(customLine(custom))
-    rows.push({ kind: 'custom', key: 'custom', lines: [firstLine(custom)] })
-  }
-  for (const f of folderRules(path)) {
-    parts.push(folderLine(f.folder, f.text))
-    rows.push({ kind: 'folder', key: `folder:${f.folder}`, name: f.folder.split('/').join(' / '), lines: [firstLine(f.text)] })
-  }
   const label = o.usesLabel ?? (feature === 'chat' ? 'AI 对话' : feature === 'pdf' ? '读 PDF' : '')
+  const prompts: { id: string; name: string; own: string }[] = []
   for (const p of PROMPTS) {
     if (p.kind !== 'edit' || !label || !p.uses.includes(label) || !promptNow(p.id)) continue
     const own = promptOwn(p)
-    if (own !== null) rows.push({ kind: 'prompt', key: `prompt:${p.id}`, name: p.name, mod: true, lines: [firstLine(own.replace(/^【[^】]*】\s*/, ''))] })
+    if (own !== null) prompts.push({ id: p.id, name: p.name, own })
   }
-  if (o.memory !== false && s.memory.gen) {
-    const list = memoriesNow().slice(-MEMORY_MAX).map((m) => m.text)
-    if (list.length) {
-      parts.push(memoriesLine(list))
-      rows.push({ kind: 'memory', key: 'memory', count: list.length, lines: list.slice(-3).reverse() })
-    }
-  }
-  return { text: parts.join('\n'), used: ownUsed(rows) }
+  const memories = o.memory !== false && s.memory.gen ? memoriesNow().slice(-MEMORY_MAX).map((m) => m.text) : []
+  const head = headOf({ custom: customFor(feature), folders: folderRules(path), prompts, memories })
+  // 文件夹的默认技能（task-1n6dq 第二期）：AI 对话、读 PDF 在这个文件夹里问时带上一段「默认用哪个技能」，单子里那个文件夹那一行多写一句
+  const sk = feature === 'chat' || feature === 'pdf' ? folderSkillFor(path) : null
+  if (!sk) return head
+  const line = t('默认技能：{name}', { name: sk.name })
+  const key = `folder:${sk.folder}`
+  const row = head.used.rows.find((r) => r.key === key)
+  const rows = row ? head.used.rows.map((r) => (r === row ? { ...r, lines: [...r.lines, line] } : r)) : [...head.used.rows.filter((r) => r.kind !== 'memory'), { kind: 'folder' as const, key, name: sk.folder.split('/').join(' / '), lines: [line] }, ...head.used.rows.filter((r) => r.kind === 'memory')]
+  return { text: [head.text, folderSkillLine(sk.folder, sk.name, skillPath(sk.slug), sk.description)].filter(Boolean).join('\n'), used: { ...head.used, rules: row ? head.used.rules : head.used.rules + 1, rows } }
 }
 
 // ---------- 记忆的写 ----------
@@ -282,7 +296,8 @@ export function folderList(): { folder: string; text: string; on: boolean }[] {
       else if (e.isFile() && e.name === FOLDER_FILE) {
         const folder = relative(r, dir).split(sep).join('/')
         if (!folder) continue
-        out.push({ folder, text: readRel(folderFile(folder)) ?? '', on: off[folder] !== false })
+        const raw = folderSkillOf(readRel(folderFile(folder)) ?? '')
+        out.push({ folder, text: raw.text, on: off[folder] !== false, ...(raw.skill ? { skill: raw.skill } : {}) })
       }
     }
   }
@@ -314,7 +329,7 @@ function migrate() {
     const text = readFileSync(spec, 'utf8')
     if (text.trim() && text.trim() !== def.text.trim())
       void writeRel(promptPath(def), text)
-        .then(() => patchSettings((s) => ({ ...s, prompts: { ...s.prompts, [def.id]: { ...s.prompts[def.id], base: textHash(def.text), at: Date.now() } } })))
+        .then(() => patchSettings((s) => promptEdited(s, def.id, textHash(def.text), Date.now())))
         .catch((e) => console.error('课程笔记写作规范搬进库里没成', e))
   }
 }
@@ -404,21 +419,19 @@ export function bindPersonal(d: PersonalDeps) {
 export function setupPersonal(d: PersonalDeps) {
   bindPersonal(d)
   ipcMain.handle('personal:get', () => (watchPersonal(), snapshot()))
+  // 库规则（task-yt3kj）：跟着这台电脑走时才有（和右栏 AI 一样）；库里还没有就先建
+  ipcMain.handle('personal:vaultRules', async () => {
+    const root = d.root()
+    if (!root || !followUser()) return null
+    await ensureVaultRules(root)
+    return vaultRulesView(root)
+  })
   ipcMain.handle('personal:setCustom', async (_e, text: unknown) => {
     await writeRel(CUSTOM_PATH, str(text))
   })
   ipcMain.handle('personal:setSettings', async (_e, patch: unknown) => {
     if (!patch || typeof patch !== 'object') throw new Error(t('参数不对'))
-    const p = patch as Partial<PersonalSettings>
-    await patchSettings((s) =>
-      normalizePersonal({
-        ...s,
-        ...(p.custom ? { custom: { ...s.custom, ...p.custom } } : {}),
-        ...(p.memory ? { memory: { ...s.memory, ...p.memory } } : {}),
-        ...(p.prompts ? { prompts: { ...s.prompts, ...Object.fromEntries(Object.entries(p.prompts).map(([k, v]) => [k, { ...s.prompts[k], ...v }])) } } : {}),
-        ...(p.folders ? { folders: { ...s.folders, ...p.folders } } : {}),
-      }),
-    )
+    await patchSettings((s) => mergePersonal(s, patch as PersonalPatch))
   })
   // 改一段提示词（text 为 null：恢复默认，删掉库里那份）
   ipcMain.handle('personal:setPrompt', async (_e, id: unknown, text: unknown) => {
@@ -426,20 +439,17 @@ export function setupPersonal(d: PersonalDeps) {
     if (!def || def.kind !== 'edit') throw new Error(t('这段提示词不能修改'))
     if (text === null || text === def.text) {
       await removeRel(promptPath(def))
-      await patchSettings((s) => {
-        const { base: _b, at: _a, ...rest } = s.prompts[def.id] ?? {}
-        return { ...s, prompts: { ...s.prompts, [def.id]: rest } }
-      })
+      await patchSettings((s) => promptReset(s, def.id))
       return
     }
     await writeRel(promptPath(def), str(text))
-    await patchSettings((s) => ({ ...s, prompts: { ...s.prompts, [def.id]: { ...s.prompts[def.id], base: textHash(def.text), at: Date.now() } } }))
+    await patchSettings((s) => promptEdited(s, def.id, textHash(def.text), Date.now()))
   })
   // 「默认有更新」看过了、留着自己改的：记下现在的默认是哪一版
   ipcMain.handle('personal:keepPrompt', async (_e, id: unknown) => {
     const def = promptDef(str(id, 200))
     if (!def) throw new Error(t('参数不对'))
-    await patchSettings((s) => ({ ...s, prompts: { ...s.prompts, [def.id]: { ...s.prompts[def.id], base: textHash(def.text) } } }))
+    await patchSettings((s) => promptKept(s, def.id, textHash(def.text)))
   })
   ipcMain.handle('personal:memAdd', async (_e, text: unknown) => memoryAdd(str(text, 2000), t('手动添加'), { force: true }))
   ipcMain.handle('personal:memEdit', async (_e, id: unknown, text: unknown) => memoryEdit(str(id, 200), text === null ? null : str(text, 2000)))
@@ -475,16 +485,31 @@ export function setupPersonal(d: PersonalDeps) {
     return r.filePath
   })
   ipcMain.handle('personal:folderSet', async (_e, folder: unknown, text: unknown) => {
-    await writeRel(folderFile(okFolder(folder)), str(text))
+    // 开头「技能: …」那几行一字不动（设置页里改的是正文）
+    const rel = folderFile(okFolder(folder))
+    await writeRel(rel, withFolderText(readRel(rel) ?? '', str(text)))
+    changed()
+  })
+  // 文件夹的默认技能（task-1n6dq 第二期）：写在 .AI 指令.md 开头，正文不动；null 拿掉（只剩开头那几行时整个文件去掉）
+  ipcMain.handle('personal:folderSkill', async (_e, folder: unknown, slug: unknown) => {
+    const f = okFolder(folder)
+    if (slug !== null && (typeof slug !== 'string' || slugProblem(slug))) throw new Error(t('技能名不对'))
+    const rel = folderFile(f)
+    const before = readRel(rel)
+    // 不翻：写进文件的键，跟库语言（中文库写「技能」）
+    const next = withFolderSkill(before ?? '', slug as string | null, tv('技能') === '技能' ? '技能' : 'skill')
+    if (next === (before ?? '')) return
+    if (!next && before !== null) await removeRel(rel)
+    else if (next) await writeRel(rel, next)
     changed()
   })
   ipcMain.handle('personal:folderDel', async (_e, folder: unknown) => {
     const f = okFolder(folder)
-    await removeRel(folderFile(f))
-    await patchSettings((s) => {
-      const { [f]: _x, ...rest } = s.folders
-      return { ...s, folders: rest }
-    })
+    // 设了默认技能的：只去掉正文，开头那几行留着
+    const raw = readRel(folderFile(f))
+    if (raw !== null && folderSkillOf(raw).skill) await writeRel(folderFile(f), withFolderText(raw, ''))
+    else await removeRel(folderFile(f))
+    await patchSettings((s) => folderDropped(s, f))
     changed()
   })
   // 「选择文件夹…」：从库里挑一个文件夹（挑到库外的不认）

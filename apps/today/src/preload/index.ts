@@ -49,6 +49,7 @@ const api: CtApi = {
   aiKeys: () => ipcRenderer.invoke('ct:aiKeys'),
   aiKeyDrop: (id) => ipcRenderer.invoke('ct:aiKeyDrop', id),
   chatInfo: (id) => ipcRenderer.invoke('ct:chatInfo', id),
+  chatCfgChanged: (id) => ipcRenderer.invoke('ct:chatCfgChanged', id),
   chatDefault: () => ipcRenderer.invoke('ct:chatDefault'),
   aiSettings: () => ipcRenderer.invoke('ct:aiSettings'),
   aiSetOwn: (f, pick) => ipcRenderer.invoke('ct:aiSetOwn', f, pick),

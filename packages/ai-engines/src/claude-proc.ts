@@ -20,8 +20,9 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import type { EngineAgent, EngineLater, EngineLaterReply, EngineOutcome, EngineRun, EngineStep } from './engines'
-import { cliEnv } from './cli'
+import { cliEnv, idleMs } from './cli'
 import { ClaudeText } from './claude-text'
+import { claudePrime } from './claude-prime'
 
 /**
  * 起 Claude Code 时多给的环境变量（task-9pkxa 核过）：Claude Code 自己的「自动记忆」默认开着（code.claude.com/docs/en/memory：
@@ -29,6 +30,11 @@ import { ClaudeText } from './claude-text'
  * 用户在设置里关的 autoMemoryEnabled 也读不到。关掉它：记忆只走软件自己那一套（库里的 .canvas-notes/AI/记忆.md，设置 › 个性化能看能删）
  */
 export const CLAUDE_ENV: Record<string, string> = { CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1' }
+/**
+ * 跟着这台电脑走（EngineRun.userConfig，task-yt3kj）时不关自动记忆，照用户设置里的 autoMemoryEnabled；
+ * 另给 CN_HOST=canvas-notes：用户的钩子、规矩想分清「这是画布笔记右栏」时自己认（软件不替用户裁规矩）
+ */
+export const claudeEnv = (r: { userConfig?: boolean }): Record<string, string> => (r.userConfig ? { CN_HOST: 'canvas-notes' } : CLAUDE_ENV)
 import { t } from './shared/i18n'
 
 /** 我们 MCP 服务在命令行里的名字（工具叫 mcp__canvas__…） */
@@ -60,6 +66,14 @@ interface ClaudeLine {
   prompt?: string
   status?: string
   summary?: string
+  // system/init：这一段实际用的模型（跟着这台电脑走时没传 --model，回答头写它报的，task-yt3kj）；有的版本也报档
+  model?: string
+  effort?: string
+  // system/api_retry（连不上 API、命令行自己在重试）
+  attempt?: number
+  max_retries?: number
+  error_status?: number | null
+  error?: string
 }
 
 /** Claude Code 自己的、不是在动手的那几步（真跑见过 ToolSearch：用 MCP 工具前先把工具说明拿进来），不报成步骤行 */
@@ -102,6 +116,8 @@ interface Round extends Sink {
   seen: Set<string>
   /** 最后一个结果已经收下（stream：标准输入关了、等进程退出）：不再收插话，来的留在收件箱里由宿主退回排队 */
   final: boolean
+  /** 叫了还没回结果的工具（tool_use id，我们 MCP 的、子 Agent 也算）：有在跑的不算没回应 */
+  tools: Set<string>
 }
 
 interface Auto extends Sink {
@@ -120,8 +136,12 @@ export interface ClaudeProcOpts {
   cwd: string
   /** 常驻（全能模式）：stream-json 一条一条写；不给就是一问一答 */
   live: boolean
-  /** 标准输入是 stream-json（常驻的一定是；全能模式关着、能立即发送时也是，这一问答完就关） */
+  /** 标准输入是 stream-json（常驻的一定是；全能模式关着、能立即发送时也是，这一问答完就关；要垫一句时也是） */
   stream?: boolean
+  /** 新的一段对话（没有 --resume）：第一问先垫一句、真正的那一问放第二轮（claude-prime.ts，task-42rth）；要 stream */
+  prime?: boolean
+  /** 多给的环境变量（claudeEnv）；不给是 CLAUDE_ENV */
+  env?: Record<string, string>
   /** 进程退出以后收拾（MCP 配置文件、写文件前问的小服务） */
   cleanup(): void
   hooks: GateHooks
@@ -136,6 +156,8 @@ export class ClaudeProc {
   readonly live: boolean
   readonly stream: boolean
   session?: string
+  /** init 里报的实际模型、档（EngineOutcome.model、effort） */
+  ran: { model?: string; effort?: string } = {}
   model?: string
   readonly mcpToken?: string
   readonly sig: string
@@ -155,6 +177,14 @@ export class ClaudeProc {
   private stderr = ''
   private buf = ''
   private safety: ReturnType<typeof setTimeout> | null = null
+  /** 这一问没回应就停的那个钟（arm） */
+  private idle: ReturnType<typeof setTimeout> | null = null
+  /** 命令行最近一次报的重试（system/api_retry），之后来了别的就清掉；没回应停下时写进原因 */
+  private retry: string | null = null
+  /** 在垫第一句（claude-prime.ts）：垫的那一轮的行它吃掉，答完再写第一问 */
+  private primed: ((m: ClaudeLine) => boolean) | null = null
+  /** 垫的那一轮还没答完：真正的那一问、插话都先不写（插话留在收件箱里，写了第一问再一起写） */
+  private priming = false
   /** 有会话号了（第一行 init）：常驻的登记在 registry 里，下一问找得到它 */
   onSession?: (id: string) => void
 
@@ -165,7 +195,7 @@ export class ClaudeProc {
     this.hooks = o.hooks
     this.sig = o.sig
     if (o.mcpToken) this.mcpToken = o.mcpToken
-    this.child = spawn(o.exe, o.args, { cwd: o.cwd, env: cliEnv(CLAUDE_ENV), stdio: ['pipe', 'pipe', 'pipe'] })
+    this.child = spawn(o.exe, o.args, { cwd: o.cwd, env: cliEnv(o.env ?? CLAUDE_ENV), stdio: ['pipe', 'pipe', 'pipe'] })
     this.child.stdout!.setEncoding('utf8')
     this.child.stdout!.on('data', (d: string) => {
       this.buf += d
@@ -233,6 +263,7 @@ export class ClaudeProc {
       // 换了模型：常驻进程里换（control_request set_model，2.1.340 核过）
       this.control({ subtype: 'set_model', model: r.model })
       this.model = r.model
+      this.ran = { ...this.ran, model: r.model }
     }
     return new Promise<EngineOutcome>((resolve, reject) => {
       const uuid = randomUUID()
@@ -253,6 +284,7 @@ export class ClaudeProc {
         mids: new Map(),
         seen: new Set(),
         final: false,
+        tools: new Set(),
         onText: (d) => r.onText(d),
         ...(r.onStep ? { onStep: (s: EngineStep) => r.onStep!(s) } : {}),
         ...(r.onTool ? { onTool: (n: string, i: Record<string, unknown>) => r.onTool!(n, i) } : {}),
@@ -283,16 +315,25 @@ export class ClaudeProc {
       }
       round.resolve = (o) => (off(), resolve(o))
       round.reject = (e) => (off(), reject(e))
+      this.arm(round)
       if (!this.stream) return void this.child.stdin!.end(typeof content === 'string' ? content : '')
-      this.write({ type: 'user', uuid, message: { role: 'user', content }, parent_tool_use_id: null })
-      this.pump(round)
+      const ask = () => {
+        this.priming = false
+        this.write({ type: 'user', uuid, message: { role: 'user', content }, parent_tool_use_id: null })
+        this.pump(round)
+      }
+      if (!this.o.prime) return ask()
+      // 只垫第一问：之后的一问照常写
+      this.o.prime = false
+      this.priming = true
+      this.primed = claudePrime((l) => this.child.stdin!.write(l), ask)
     })
   }
 
   /** 收件箱里的插话写进去（这一问还在答、最后一个结果还没收下时）；写进去就算收下了，答完它这一问才收尾 */
   private pump(round: Round) {
     const inbox = round.r.inbox
-    if (!inbox || round.done || round.final || this.closing || this.closed || round.r.signal.aborted) return
+    if (!inbox || this.priming || round.done || round.final || this.closing || this.closed || round.r.signal.aborted) return
     for (const it of inbox.take()) {
       const uuid = randomUUID()
       round.mids.set(uuid, it.id)
@@ -379,6 +420,8 @@ export class ClaudeProc {
       this.session = m.session_id
       this.onSession?.(m.session_id)
     }
+    this.progress(m)
+    if (this.primed?.(m)) return
     if (m.type === 'system') return this.onSystem(m)
     // 子 Agent 自己的几步：只记成它那一行「在做哪一步」、写了哪些文件，不进对话
     if (m.parent_tool_use_id) {
@@ -427,6 +470,11 @@ export class ClaudeProc {
   }
 
   private onSystem(m: ClaudeLine) {
+    if (m.subtype === 'init') {
+      if (typeof m.model === 'string' && m.model) this.ran = { ...this.ran, model: m.model }
+      if (typeof m.effort === 'string' && m.effort) this.ran = { ...this.ran, effort: m.effort }
+      return
+    }
     if (m.subtype === 'task_started') {
       // 只记主 Agent 派的子 Agent（不记后台命令、子 Agent 再派的）
       if (m.task_type !== 'local_agent' || m.parent_task_id || !m.task_id) return
@@ -477,9 +525,50 @@ export class ClaudeProc {
     this.maybeClose()
   }
 
+  /**
+   * 没回应就停（task-ldtae）：这一问在答、没有工具在跑，命令行 idleMs()（两分钟）什么都没吐，就停掉这个进程，这一问报「Claude Code 120 秒无响应」。
+   * 以前没有这一道（Key 那几家读流一直有，engine-api.ts）：连不上 API 时命令行自己一直重试、每次只吐一行 system/api_retry，
+   * 模型那头不回、命令行起来卡住时什么都不吐，界面就一直停在「正在想」，也不报错。重试那几行不算有进展，最后一次重试的原因写进报错。
+   * 每来一行（progress）重新计时；叫了工具、还没回结果时不计（跑命令、查网页本来就可能很久，步骤行上看得到在做哪一步）。
+   */
+  private arm(round: Round) {
+    if (this.idle) clearTimeout(this.idle)
+    this.idle = null
+    if (round.done || round.tools.size) return
+    const ms = idleMs()
+    this.idle = setTimeout(() => {
+      this.idle = null
+      if (round.done) return
+      const said = t('{name} {s} 秒无响应', { name: 'Claude Code', s: Math.round(ms / 1000) })
+      const why = this.retry ? `${said}（${this.retry}）` : said
+      this.endRound(round, () => round.reject(tagSession(new Error(why), this.session)))
+      // 一问一答的、常驻的都整个停掉：卡住的进程接不了下一问（会话在盘上，下一问 --resume 接着）
+      this.child.kill('SIGTERM')
+    }, ms)
+  }
+
+  /** 来了一行：在答的这一问重新计时；记下叫了、回了哪些工具；重试那一行只记原因、不算有进展 */
+  private progress(m: ClaudeLine) {
+    const round = this.round
+    if (!round || round.done) return
+    if (m.type === 'system' && m.subtype === 'api_retry') {
+      this.retry = `api_retry ${m.attempt ?? '?'}/${m.max_retries ?? '?'}${m.error_status ? ` ${m.error_status}` : ''}${m.error ? ` ${m.error}` : ''}`
+      return
+    }
+    this.retry = null
+    if (!m.parent_tool_use_id)
+      for (const c of m.message?.content ?? []) {
+        if (m.type === 'assistant' && c.type === 'tool_use' && c.id) round.tools.add(c.id)
+        else if (m.type === 'user' && c.type === 'tool_result' && c.tool_use_id) round.tools.delete(c.tool_use_id)
+      }
+    this.arm(round)
+  }
+
   private endRound(round: Round, f: () => void) {
     if (round.done) return
     round.done = true
+    if (this.idle) clearTimeout(this.idle)
+    this.idle = null
     if (this.round === round) this.round = null
     // 这一问做完：写文件前不再等这一问的点头（手机全能模式的 tool 留着：后台子 Agent 删东西照样先问手机，问不成就不做）
     this.hooks.write = undefined
@@ -495,7 +584,7 @@ export class ClaudeProc {
         return round.reject(tagSession(new Error(why ? t('Claude Code 未完成回答：{reason}（{why}）', { reason, why }) : t('Claude Code 未完成回答：{reason}', { reason })), this.session))
       }
       if (!round.streamed && round.result) round.r.onText(round.result)
-      round.resolve({ text: round.streamed ? round.parse.final().trim() : (round.result ?? ''), ...(this.session ? { session: this.session } : {}) })
+      round.resolve({ text: round.streamed ? round.parse.final().trim() : (round.result ?? ''), ...(this.session ? { session: this.session } : {}), ...this.ran })
     })
   }
 
@@ -538,7 +627,7 @@ export class ClaudeProc {
           return round.reject(tagSession(new Error(code ? (why ? t('Claude Code 已退出（{code}）：{why}', { code, why }) : t('Claude Code 已退出（{code}）', { code })) : t('Claude Code 没有返回回答。请确认本机 Claude Code 已登录（在终端运行 claude）。')), this.session))
         }
         if (!round.streamed && round.result) round.r.onText(round.result)
-        round.resolve({ text: round.streamed ? round.parse.final().trim() : (round.result ?? ''), ...(this.session ? { session: this.session } : {}) })
+        round.resolve({ text: round.streamed ? round.parse.final().trim() : (round.result ?? ''), ...(this.session ? { session: this.session } : {}), ...this.ran })
       })
     }
     const a = this.auto

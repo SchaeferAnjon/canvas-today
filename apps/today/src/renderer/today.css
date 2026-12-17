@@ -2545,6 +2545,13 @@ select.sel {
   line-height: 1.5;
   color: var(--t1);
 }
+/* 半透明的岛上：共用组件（@cn/ai-chat）的按钮底、次要字用的是 --btn-bg、--text-2、--text-3，跟着 --card、--t2、--t3 一起换（同画布笔记 shell.css「半透明的岛」，task-hamet） */
+[data-winbg='photo'] .fb .aim,
+[data-winbg='wall'] .fb .aim {
+  --btn-bg: var(--isle-card);
+  --text-2: var(--isle-t2);
+  --text-3: var(--isle-t3);
+}
 .aim-h {
   display: flex;
   align-items: center;
@@ -2611,6 +2618,13 @@ select.sel {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+/* 等用户的那一排（@cn/ai-chat AskBar）：这一栏有 gap 6，减掉，离上面正文和画布笔记一样（选项 6、「拒绝 · 允许」8） */
+.aim-a > .ai-choices {
+  margin-top: 0;
+}
+.aim-a > .cn-cb {
+  margin-top: 2px;
 }
 .aim-a .who {
   display: flex;

@@ -59,6 +59,7 @@ export async function launch(o: LaunchOpts = {}): Promise<Running> {
   if (!again) {
     mkdirSync(userData, { recursive: true })
     mkdirSync(notesData, { recursive: true })
+    mkdirSync(join(root, 'home'), { recursive: true })
     execFileSync('git', ['init', '-q', '-b', 'main', vault])
     execFileSync('git', ['-C', vault, 'config', 'user.name', 'Test'])
     execFileSync('git', ['-C', vault, 'config', 'user.email', 'test@example.com'])
@@ -92,6 +93,8 @@ export async function launch(o: LaunchOpts = {}): Promise<Running> {
       CT_COMMIT_MS: '200',
       CT_REMINDERS_HELPER: HELPER,
       CT_REMINDERS_MEMORY: remFile,
+      // 用画布笔记的假引擎问时，问一句要看用户的 Claude Code、Codex 配置改没改（只 stat）：家目录换成空的，不碰真的那份
+      ...(o.env?.CN_AI_FAKE === '1' ? { HOME: join(root, 'home'), CLAUDE_CONFIG_DIR: join(root, 'home', '.claude') } : {}),
       ...(o.env ?? {}),
     },
   })
@@ -126,6 +129,15 @@ export async function quit(run: Running) {
 
 /** 库里的提交说明（新的在前） */
 export const commits = (vault: string) => execFileSync('git', ['-C', vault, 'log', '--format=%s'], { encoding: 'utf8' }).trim().split('\n')
+
+/**
+ * 第一次问 AI 动手时软件先建库规则、单独提交一次（task-yt3kj）：这次提交在 AI 那一次的前面，里面只有那一个文件
+ */
+export function expectRulesCommit(vault: string, at: number) {
+  expect(commits(vault)[at]).toBe('库规则：新建')
+  const files = execFileSync('git', ['-C', vault, '-c', 'core.quotePath=false', 'show', '--name-status', '--format=', `HEAD~${at}`], { encoding: 'utf8' })
+  expect(files.trim()).toBe('A\t.claude/rules/canvas-notes.md')
+}
 
 /** 中间的一行待办 */
 export const row = (page: Page, title: string) => page.locator('.center .row', { hasText: title }).first()

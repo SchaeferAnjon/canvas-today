@@ -11,6 +11,7 @@
     "@cn/family": "workspace:*",
     "@cn/format": "workspace:*",
     "@cn/git": "workspace:*",
+    "@cn/pdf-view": "workspace:*",
     "@cn/plugin-api": "workspace:*",
     "@cn/tasks": "workspace:*",
     "@cn/web-session": "workspace:*",

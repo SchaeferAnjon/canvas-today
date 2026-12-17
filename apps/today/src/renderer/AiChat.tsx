@@ -30,6 +30,9 @@ import { Markdown } from './markdown'
 import { PlanCard } from './plan-card'
 import type { ActSay } from './ai-act'
 import { AnswerBar } from '@cn/ai-chat/answer-bar'
+import { askOf } from '@cn/ai-chat/ask'
+import { AskBar } from '@cn/ai-chat/ask-bar'
+import { ConfigChanged, useConfigChanged } from '@cn/ai-chat/info-bar'
 import { SeenStrip } from '@cn/ai-chat/seen'
 
 const KEY = 'ct-ai-chat'
@@ -123,6 +126,9 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
   const [, redraw] = useState(0)
   useEffect(() => onPastedLoaded(() => redraw((x) => x + 1)), [])
   useEffect(() => loadPasted(msgs.flatMap((m) => imageNames(m.mats))), [msgs])
+
+  // 这段对话开的时候以后，这台电脑上这一家的配置改了哪几个（@cn/ai-chat，和画布笔记同一份）
+  const cfg = useConfigChanged(() => window.ct.chatCfgChanged(id), [id, !!busy, info?.pick.engine])
 
   const refreshInfo = useCallback(() => void window.ct.chatInfo(id).then(setInfo), [id])
   useEffect(() => {
@@ -222,13 +228,15 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
   }
 
   /** 问一句：mats 是这一问带的图（输入框里的、重试时那一问的） */
-  const send = async (raw: string, mats: Material[] = [], chat = id, mentions: Mention[] = [], how?: 'queue') => {
+  const send = async (raw: string, mats: Material[] = [], chat = id, mentions: Mention[] = [], how?: 'queue' | 'drain') => {
     const q = sendText(raw, mats)
     if (!q) return
+    // 排着的那句自己轮到（drain）：输入框里正打着的下一句留着（以前一起清掉，task-v48ke）
+    const wipe = () => void (how === 'drain' || c.clear())
     const busyJob = running.current.get(chat)
     if (busyJob) {
       // AI 在答（task-irkps，和画布笔记同一套）：能立即发送就插进这一问，只能排队、带图这家收不了、这一问刚好结束的排在后面
-      c.clear()
+      wipe()
       if (how !== 'queue' && !ways.only && !ways.queueOnly && midSendable(mats, ways.images)) {
         const mid = newMid(raw, 0, mats)
         if (await window.ct.aiInterject(busyJob, { id: mid.id, text: raw, ...(mats.length ? { mats } : {}) }).catch(() => false)) return
@@ -239,7 +247,7 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
     // 字里还在的胶囊才算点名（打完又删掉的不算）
     const named = mentions.filter((m) => q.includes(tokenOf(m)))
     const job = `chat-${Date.now()}`
-    c.clear()
+    wipe()
     started.current.set(job, { ver: snap.version, can: !!info && info.mode !== 'none' })
     running.current.set(chat, job)
     setRuns((rs) => ({ ...rs, [chat]: { job, text: '', steps: [] } }))
@@ -287,7 +295,7 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
     if (busy || !qs.length) return
     const [a, ...rest] = qs
     setQueued((x) => ({ ...x, [id]: rest }))
-    void send(a!.text, a!.mats, id)
+    void send(a!.text, a!.mats, id, [], 'drain')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!busy, (queued[id] ?? []).length, id])
   // 新的一段：正在答的那一问不掐，在原来那一段里接着答完
@@ -423,6 +431,8 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
   const aiMsg = (m: TodayMsg, last: boolean) => {
     const p = m.plan
     const on = p ? onOf(m) : []
+    // AI 停下来等用户（和画布笔记右栏同一个 AskBar）：最后一条、不在答的时候，回答下面那排换成选项或「拒绝 · 允许」，点了等于回一句
+    const asked = m === msgs[msgs.length - 1] && !busy ? askOf(m.steps) : null
     return (
       <div className="aim-a" key={`a${m.id}`} data-msg={m.id}>
         <div className="who">
@@ -461,7 +471,8 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
         {m.commit && <TurnChanges commit={m.commit} onRevert={() => void revert(m)} />}
         {p && <PlanCard m={m} today={today} off={offs[m.id] ?? []} onToggle={(i) => toggleOff(m.id, i)} onAccept={() => void accept(m)} onReject={() => reject(m)} onUndo={onUndo} />}
         {/* 回答下面那排（对标清单 U2，照画布笔记 answer-row）：拷贝（显示出来的字）· ⋯ 拷贝为 Markdown；放在整条回答最后，最新那条一直露、之前的悬停才露 */}
-        {!m.error && m.text && <AnswerRow md={m.text} by={m.by} engine={m.engine} last={last} />}
+        {asked && <AskBar ask={asked} onAnswer={(text) => void send(text)} />}
+        {!asked && !m.error && m.text && <AnswerRow md={m.text} by={m.by} engine={m.engine} last={last} />}
       </div>
     )
   }
@@ -615,6 +626,8 @@ export function AiChat({ shown, today, ask, open, onToast, onUndo, onAct }: AiCh
           list={box}
           at={atNotes}
           omni={omniProps}
+          // 输入框正上方：这段对话开了以后用户改过规矩、技能、设置这些（同画布笔记）
+          agents={cfg.files.length > 0 ? <ConfigChanged files={cfg.files} busy={!!busy} onNew={newChat} onClose={cfg.close} /> : null}
           bar={
             <>
               <button className={`aim-pick${menu === 'engine' ? ' open' : ''}`} aria-label={t('chatEngine')} title={t('chatEngine')} onClick={() => setMenu(menu === 'engine' ? null : 'engine')}>

@@ -150,7 +150,7 @@ function QuickPanel() {
     if (mode === 'ai' && state?.vault) refreshInfo()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, chat, state?.vault])
-  // 全能模式开着答的时候：字、步骤一路过来（按 job 认这一问；桌面全能模式不停下来问）
+  // 全能模式开着答的时候：字、步骤一路过来（按 job 认这一问）。停下来等用户时这里不画按钮，⌘J 到右栏接着答
   useEffect(
     () =>
       window.ct.onChatEvent((job, e) =>
