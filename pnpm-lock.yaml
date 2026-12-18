@@ -234,6 +234,9 @@ importers:
         specifier: ^6.8.11
         version: 6.8.11(supports-color@7.2.0)
     devDependencies:
+      '@cn/agent-access':
+        specifier: workspace:*
+        version: link:../../packages/agent-access
       '@cn/ai-chat':
         specifier: workspace:*
         version: link:../../packages/ai-chat
@@ -264,6 +267,9 @@ importers:
       '@cn/tasks':
         specifier: workspace:*
         version: link:../../packages/tasks
+      '@cn/tasks-vault':
+        specifier: workspace:*
+        version: link:../../packages/tasks-vault
       '@playwright/test':
         specifier: ^1.65.1
         version: 1.65.1
@@ -294,6 +300,22 @@ importers:
       vite:
         specifier: ^8.3.8
         version: 8.3.8(@types/node@26.6.6)(jiti@2.7.0)
+
+  packages/agent-access:
+    dependencies:
+      '@cn/design':
+        specifier: workspace:*
+        version: link:../design
+      '@cn/tasks-vault':
+        specifier: workspace:*
+        version: link:../tasks-vault
+    devDependencies:
+      '@types/react':
+        specifier: ^19.3.0
+        version: 19.3.0
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
 
   packages/ai-chat:
     dependencies:
@@ -431,6 +453,21 @@ importers:
   packages/quit-fast: {}
 
   packages/tasks: {}
+
+  packages/tasks-vault:
+    dependencies:
+      '@cn/atomic':
+        specifier: workspace:*
+        version: link:../atomic
+      '@cn/format':
+        specifier: workspace:*
+        version: link:../format
+      '@cn/git':
+        specifier: workspace:*
+        version: link:../git
+      '@cn/tasks':
+        specifier: workspace:*
+        version: link:../tasks
 
   packages/web-session:
     dependencies:

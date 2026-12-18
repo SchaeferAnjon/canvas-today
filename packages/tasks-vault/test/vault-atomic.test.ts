@@ -19,7 +19,7 @@ vi.mock('node:fs/promises', async (orig) => {
     },
   }
 })
-import { TaskVault } from '../src/main/vault'
+import { TaskVault } from '../src'
 
 let root: string
 let v: TaskVault

@@ -4,7 +4,7 @@
  */
 import { itemsOn } from '@cn/calendar'
 import { describe, expect, it } from 'vitest'
-import { habitPathOf, withHabitAttr } from '../src/main/habits'
+import { habitPathOf, withHabitAttr } from '@cn/tasks-vault'
 import type { TaskView } from '../src/shared/api'
 import { TABLES } from '../src/shared/i18n'
 import { normalizeToday } from '../src/shared/settings'

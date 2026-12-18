@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import * as git from '@cn/git'
 import { afterEach, beforeEach, expect, it } from 'vitest'
-import { Committer } from '../src/main/commit'
+import { Committer } from '../src'
 
 let root: string
 let dir: string

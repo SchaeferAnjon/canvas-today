@@ -150,21 +150,24 @@ export function setLook(ls: LookState) {
   if (data.state) set({ state: { ...data.state, ...ls } })
 }
 
-/** 这几天（from…to，本地日子，都含）系统日历的日程：开着才读，日历 App 里改了、开关换了就重读 */
+/** 「导入新的提醒事项」窗口（renderer/sync-ui.tsx）：日历左栏「导入 N 条新提醒事项…」发这个事件，App 打开 */
+export const COLLECT_EVENT = 'ct:collect'
+export const openCollect = () => window.dispatchEvent(new CustomEvent(COLLECT_EVENT))
+
+/** 这几天（from…to，本地日子，都含）的日程：库里的日程行一直有，系统日历的开着才有；日历 App 里改了、开关换了、库里变了就重读 */
 export function useCalEvents(from: string, to: string): CalEvent[] {
-  const { cal, calVersion } = useData()
+  const { cal, calVersion, snap } = useData()
   const [evs, setEvs] = useState<{ key: string; list: CalEvent[] }>({ key: '', list: [] })
   const active = !!cal?.active
-  const key = `${from}|${to}|${calVersion}|${active}`
+  const key = `${from}|${to}|${calVersion}|${active}|${snap.version}`
   useEffect(() => {
-    if (!active) return setEvs({ key, list: [] })
     let live = true
     void window.ct.calEvents(from, to).then((list) => live && setEvs({ key, list }))
     return () => {
       live = false
     }
-  }, [key, active, from, to])
-  return active ? evs.list : []
+  }, [key, from, to])
+  return evs.list
 }
 
 /** 再读一次 AI 用哪一家（画布笔记那边设置可能换过） */

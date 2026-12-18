@@ -8,7 +8,7 @@
 // 只引日历的算法（主进程也用这一份：菜单栏那一行），不把 React 组件带进主进程
 import { type CalEvent, eventsOn } from '@cn/calendar/model'
 import { isHiddenPath } from '@cn/format'
-import { type ISODate, diffDays, hhmm, minutesOf } from '@cn/tasks'
+import { byPlace, comparePath, type ISODate, diffDays, hhmm, minutesOf } from '@cn/tasks'
 import type { TaskView } from './api'
 import { INBOX_NOTE } from './brand'
 import { type Lang, tr } from './i18n'
@@ -28,7 +28,7 @@ export const est = (t: Pick<TaskView, 'minutes'>): number => t.minutes ?? DEFAUL
 export type PlanStep = 'left' | 'pick' | 'place' | 'now' | 'close'
 export const MORNING: PlanStep[] = ['left', 'pick', 'place', 'now']
 
-const byWhen = (a: TaskView, b: TaskView) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.path.localeCompare(b.path) || a.line - b.line
+const byWhen = (a: TaskView, b: TaskView) => (a.time ?? '99').localeCompare(b.time ?? '99') || byPlace(a, b)
 
 /**
  * 早上挑的几堆（只算没做完的、日子类看法里列出来的那份，抄了几遍的只算一条）：
@@ -66,7 +66,7 @@ export function looseByNote(ts: readonly TaskView[], mtimes: ReadonlyMap<string,
   }
   return [...by]
     .map(([path, tasks]) => ({ path, tasks: tasks.sort((a, b) => a.line - b.line) }))
-    .sort((a, b) => (mtimes.get(b.path) ?? 0) - (mtimes.get(a.path) ?? 0) || a.path.localeCompare(b.path))
+    .sort((a, b) => (mtimes.get(b.path) ?? 0) - (mtimes.get(a.path) ?? 0) || comparePath(a.path, b.path))
 }
 
 /** 一段时间（分钟，0–1440） */

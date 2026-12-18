@@ -120,6 +120,9 @@ for (const arch of ARCHS) {
   const hInfo = spawnSync('codesign', ['-dvv', helper], { encoding: 'utf8' }).stderr
   if (!/Authority=Developer ID Application:/.test(hInfo) || !hInfo.includes(`TeamIdentifier=${team}`) || !/flags=0x10000\(runtime\)/.test(hInfo)) fail(`${arch} 的提醒事项小助手不是 ${id.name} 签的或没开 hardened runtime`)
   if (!spawnSync('codesign', ['-d', '--entitlements', '-', '--xml', helper], { encoding: 'utf8' }).stdout.includes('com.apple.security.personal-information.calendars')) fail(`${arch} 的提醒事项小助手没带 personal-information.calendars`)
+  // 命令 canvas-today 的启动脚本（0.3.18：公开导出漏了它，包里没有命令，设置里「安装」装不上）
+  const cli = path.join(p, 'Contents/Resources/bin/canvas-today')
+  if (!fs.existsSync(cli) || !(fs.statSync(cli).mode & 0o111)) fail(`${arch} 包里没有能运行的命令 canvas-today（${cli}）`)
   const plist = fs.readFileSync(path.join(p, 'Contents/Info.plist'), 'utf8')
   for (const k of ['NSRemindersFullAccessUsageDescription', 'NSRemindersUsageDescription', 'NSCalendarsFullAccessUsageDescription']) if (!plist.includes(`<key>${k}</key>`)) fail(`${arch} 的 Info.plist 里没有 ${k}`)
   if (!fs.readFileSync(path.join(p, 'Contents/Resources/zh_CN.lproj/InfoPlist.strings'), 'utf8').includes('NSRemindersFullAccessUsageDescription')) fail(`${arch} 包里没有中文的权限说明`)

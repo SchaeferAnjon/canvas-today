@@ -10,8 +10,9 @@ const release = process.env.CT_RELEASE === '1'
 
 // 系统问权限时的英文说明（和 build/lproj/en.lproj/InfoPlist.strings 一样；中文在 zh_CN.lproj）
 const REMINDERS_WHY =
-  'Canvas Today puts to-dos with a reminder into the “Canvas Today” list in Reminders so they alert on all your devices, and writes back what you complete, reschedule or rename there. Import from Reminders also reads the lists you pick.'
-const CALENDARS_WHY = 'Canvas Today shows your events read-only in its calendar so you can plan to-dos around them. It never changes your events.'
+  'Canvas Today syncs to-dos to the “Canvas Today” list in Reminders so they alert on each of your devices. What you add, complete, change or delete there is written back to your notes. Import from Reminders also reads the lists you choose.'
+const CALENDARS_WHY =
+  'Canvas Today syncs events to the “Canvas Today” calendar in Calendar. What you add, change or delete there is written back to your notes. Other calendars are shown read-only and never changed.'
 if (release && !process.env.CT_SIGN_IDENTITY) throw new Error('发布包要 CT_SIGN_IDENTITY（scripts/release.mjs 从钥匙串里找 Developer ID Application 后设好）')
 
 /** @type {import('electron-builder').Configuration} */
@@ -29,6 +30,8 @@ module.exports = {
   extraResources: [
     { from: 'build/lproj/en.lproj/InfoPlist.strings', to: 'en.lproj/InfoPlist.strings' },
     { from: 'build/lproj/zh_CN.lproj/InfoPlist.strings', to: 'zh_CN.lproj/InfoPlist.strings' },
+    // 命令 canvas-today（task-4wcw1）：和画布笔记同一个启动脚本，跑 app.asar/out/main/canvas-today.js
+    { from: '../notes/resources/mcp/canvas-today', to: 'bin/canvas-today' },
   ],
   // canvas-today://task/<🆔>：画布笔记、通知、系统提醒事项里的链接回到画布今日的那一条
   protocols: [{ name: brand.name, schemes: [brand.scheme] }],

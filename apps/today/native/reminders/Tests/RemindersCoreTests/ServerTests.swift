@@ -254,6 +254,7 @@ final class ServerTests: XCTestCase {
       func remove(rids: [String]) throws -> Int { 0 }
       func move(rids: [String], to list: String) throws -> Int { 0 }
       func commit() throws {}
+      func recent(exclude: String, since: Int64) throws -> [Item] { [] }
     }
     let s = Server(store: Fake(), emit: { [unowned self] in self.lines.append($0) })
     s.handle("{\"id\":1,\"cmd\":\"test.dump\"}")

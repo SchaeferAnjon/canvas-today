@@ -14,13 +14,13 @@ import { dayLabel, isoPlus, mdLabel, thirdPick, whenLabel } from '../shared/when
 import { useActions, useJust } from './actions'
 import { prioText, usePreview } from './ai-preview'
 import type { PlanChange } from '../shared/ai-chat'
-import { getData, nowLocal, refreshAi, useCalEvents, useData, useLang } from './store'
+import { getData, nowLocal, openCollect, refreshAi, useCalEvents, useData, useLang } from './store'
 import { keysOf } from '../shared/keymap'
 import { comboOf } from '../shared/quick'
 import { Check, EngineLogo, Ic, OpenNoteIc, useT } from './ui'
 import { McSrcChip, McToday } from './mc'
-import { withMcLinks } from '../shared/mc'
-import { withFeedsLink } from '../shared/feeds-link'
+import { withMcLinks } from '@cn/tasks-vault/mc-link'
+import { withFeedsLink } from '@cn/tasks-vault/feeds-link'
 import { ChangeBar } from '@cn/ai-chat/answer-bar'
 
 /** 一篇笔记在界面上叫什么：收件箱那篇叫「收件箱/待办」（照原型），别的是文件名 */
@@ -825,8 +825,8 @@ export function CalendarView({ snap, today, sel, mode, anchor, nowMin, onMode, o
   const on = !!cal?.active
   const sub =
     mode === 'week'
-      ? `${mdLabel(lang, days[0]!)} – ${mdLabel(lang, days[6]!)} · ${on ? t('calSubOn') : cal?.available ? t('calSubOff') : t('calSub')}`
-      : `${tr(lang, 'monthTitle', Number(anchor.slice(0, 4)), Number(anchor.slice(5, 7)))} · ${on ? t('calSubOnMonth') : cal?.available ? t('calSubOff') : t('calSubMonth')}`
+      ? `${mdLabel(lang, days[0]!)} – ${mdLabel(lang, days[6]!)} · ${on && cal?.sync.active ? t('calSubSync') : on ? t('calSubOn') : cal?.available ? t('calSubOff') : t('calSub')}`
+      : `${tr(lang, 'monthTitle', Number(anchor.slice(0, 4)), Number(anchor.slice(5, 7)))} · ${on && cal?.sync.active ? t('calSubSync') : on ? t('calSubOnMonth') : cal?.available ? t('calSubOff') : t('calSubMonth')}`
   const step = (n: number) => onAnchor(mode === 'week' ? isoPlus(anchor, 7 * n) : shiftMonth(anchor, n))
   const sched = useAiSchedule()
   // AI 对话里还没定的改动（ai-preview.ts）：改了日子或钟点的画成虚线框，只改日子没钟点的在「全天」那一行
@@ -1049,6 +1049,9 @@ export function CalPanel() {
     )
   }
   const sources = [...new Set(cal.calendars.map((c) => c.source))]
+  // 「同步到日历」开着：我们写的那个日历排第一、写「两边同步」，别的只读带锁
+  const ours = cal.sync.active ? cal.sync.calendar?.id : undefined
+  const cals = ours ? [...cal.calendars.filter((c) => c.id === ours), ...cal.calendars.filter((c) => c.id !== ours)] : cal.calendars
   return (
     <div data-part="系统日历">
       <div className="sec">
@@ -1056,7 +1059,7 @@ export function CalPanel() {
         <span className="sp" />
         {sources.length === 1 && <span className="t3 srcname">{sources[0]}</span>}
       </div>
-      {cal.calendars.map((c) => (
+      {cals.map((c) => (
         // 右键：不在这里显示 / 在这里显示 · 全部显示（系统菜单）；点色块也能切换（task-ov5bb），藏起的行留着：空心色框、名字变淡
         <div
           className={`calrow${c.hidden ? ' off' : ''}`}
@@ -1071,7 +1074,7 @@ export function CalPanel() {
           <button className="calsw" aria-pressed={!c.hidden} aria-label={c.hidden ? t('calSwShow', c.title) : t('calSwHide', c.title)} title={c.hidden ? t('calSwShow', c.title) : t('calSwHide', c.title)} onClick={() => void window.ct.calHide(c.id, !c.hidden)} />
           <span className="nm">{c.title}</span>
           <span className="sp" />
-          <Ic n="lock" s={12} />
+          {c.id === ours ? <span className="t3 sm">{t('calTwoWay')}</span> : <Ic n="lock" s={12} />}
         </div>
       ))}
       {rem?.active && rem.list && (
@@ -1083,9 +1086,14 @@ export function CalPanel() {
             <span className="sp" />
             <span className="t3 sm">{t('calTwoWay')}</span>
           </div>
+          {rem.unclaimed > 0 && (
+            <button className="link calunc" data-part="新提醒事项" onClick={() => openCollect()}>
+              {t('remUnclaimed', rem.unclaimed)}
+            </button>
+          )}
         </>
       )}
-      <div className="hint calhint">{rem?.active ? t('calHint') : t('calHintNoRem')}</div>
+      <div className="hint calhint">{ours ? t('calHintSync') : rem?.active ? t('calHint') : t('calHintNoRem')}</div>
     </div>
   )
 }

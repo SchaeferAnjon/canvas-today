@@ -3,6 +3,7 @@ import { contextBridge, ipcRenderer } from 'electron'
 import type { CtApi } from '../shared/api'
 import { familyApi } from '../../../notes/src/preload/family'
 import { crashApi } from '../../../notes/src/preload/crash'
+import { mcpApi } from '@cn/agent-access/preload'
 
 const on =
   <A extends unknown[]>(channel: string) =>
@@ -109,17 +110,29 @@ const api: CtApi = {
   remDismissBanner: () => ipcRenderer.invoke('ct:remDismissBanner'),
   remOpenPrivacy: () => ipcRenderer.invoke('ct:remOpenPrivacy'),
   remOpenICloud: () => ipcRenderer.invoke('ct:remOpenICloud'),
+  remUnclaimed: () => ipcRenderer.invoke('ct:remUnclaimed'),
+  remCollect: (rids, shown) => ipcRenderer.invoke('ct:remCollect', rids, shown),
+  ownerState: () => ipcRenderer.invoke('ct:ownerState'),
+  onOwner: on('ct:owner'),
+  setOwner: (on) => ipcRenderer.invoke('ct:setOwner', on),
+  trashList: () => ipcRenderer.invoke('ct:trashList'),
+  trashRestore: (key) => ipcRenderer.invoke('ct:trashRestore', key),
   onNotice: on('ct:notice'),
   calState: () => ipcRenderer.invoke('ct:calState'),
   onCal: on('ct:cal'),
   calConnect: (andReminders) => ipcRenderer.invoke('ct:calConnect', andReminders),
   calShow: (on) => ipcRenderer.invoke('ct:calShow', on),
+  calSync: (on) => ipcRenderer.invoke('ct:calSync', on),
   calEvents: (from, to) => ipcRenderer.invoke('ct:calEvents', from, to),
   onCalChanged: on('ct:calChanged'),
   calOpenPrivacy: () => ipcRenderer.invoke('ct:calOpenPrivacy'),
   openCalendarApp: () => ipcRenderer.invoke('ct:openCalendarApp'),
   calHide: (id, hide) => ipcRenderer.invoke('ct:calHide', id, hide),
   calMenu: (id) => ipcRenderer.invoke('ct:calMenu', id),
+  agentPending: () => ipcRenderer.invoke('ct:agentPending'),
+  agentAnswer: (id, yes) => ipcRenderer.invoke('ct:agentAnswer', id, yes),
+  onAgentAsk: on('ct:agentAsk'),
+  onAgentAskGone: on('ct:agentAskGone'),
 }
 
 contextBridge.exposeInMainWorld('ct', api)
@@ -127,3 +140,5 @@ contextBridge.exposeInMainWorld('ct', api)
 contextBridge.exposeInMainWorld('cnFamily', familyApi)
 // 出错报给主进程记进 main.log（同画布笔记 preload/crash.ts）
 contextBridge.exposeInMainWorld('cnCrash', crashApi)
+/** 设置 › 对外接口：和画布笔记同一套（@cn/agent-access 的 preload、settings） */
+contextBridge.exposeInMainWorld('cnMcp', mcpApi(ipcRenderer))

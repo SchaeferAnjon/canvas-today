@@ -4,7 +4,7 @@
  * 打卡、新建时顺手看一眼库根目录的 .gitattributes 有没有 HABIT_ATTR（习惯/ 用 union 合并，两台设备同一天都打卡不冲突），没有就加上。
  */
 import { checkIn, HABIT_ATTR, HABIT_DIR, isHabitPath, newHabit, parseRepeat, setHabitRule, uncheck } from '@cn/tasks'
-import type { HabitOp, HabitResult } from '../shared/api'
+import type { HabitOp, HabitResult } from './types'
 import { ReadOnlyError, type TaskVault } from './vault'
 
 const ATTR = '.gitattributes'

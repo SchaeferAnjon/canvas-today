@@ -6,7 +6,8 @@
  * 左栏每个日历能「不在这里显示」（task-ov5bb）：记在和画布笔记共用的 calendars.json（main/cal-hidden.ts），藏起的日历的日程 events() 就不给。
  */
 import type { CalEvent } from '@cn/calendar'
-import type { CalState, RemAuth } from '../shared/api'
+import { idFromEvent } from '@cn/tasks'
+import type { CalState, CalSyncState, RemAuth } from '../shared/api'
 import type { Lang } from '../shared/i18n'
 import { tr } from '../shared/i18n'
 import type { CalSettings, TodaySettings } from '../shared/settings'
@@ -27,6 +28,8 @@ interface HelperEvent {
   allDay: boolean
   start: string
   end: string
+  url?: string | null
+  attendees?: boolean
 }
 
 export interface CalDeps {
@@ -43,6 +46,10 @@ export interface CalDeps {
   hiddenFile: string
   /** 顺手连提醒事项（左栏那一颗「连接系统日历和提醒事项」）：不另说话，交回连上了几条、哪个列表；没连上是 null */
   connectReminders: () => Promise<{ mirrored: number; list: string } | null>
+  /** 「同步到日历」的样子（main/cal-sync.ts） */
+  sync: () => CalSyncState
+  /** 库里的日程行在这几天的每一次（画在日历里，颜色用「画布今日」日历的） */
+  noteEvents: (from: string, to: string, color: string) => CalEvent[]
 }
 
 /** 日历没给的颜色：灰 */
@@ -90,7 +97,38 @@ export class CalendarLink {
       active: this.active(),
       calendars: this.active() ? this.cals.map((c) => ({ id: c.id, title: c.title, color: c.color ?? GREY, source: c.source, hidden: isHidden(c, this.hidden.get(), this.cals) })) : [],
       error: this.error,
+      sync: this.d.sync(),
     }
+  }
+
+  /** 权限给了没有（「同步到日历」要它） */
+  allowed(): boolean {
+    return this.auth === 'full'
+  }
+
+  /** 「同步到日历」打开时还没给过权限：系统问一次，不顺手打开「显示系统日历的日程」 */
+  async ask(): Promise<boolean> {
+    if (!this.helper.available) return false
+    this.asking = true
+    this.emit()
+    try {
+      this.auth = (await this.helper.request<{ auth: RemAuth }>('calRequest', {}, 10 * 60_000)).auth
+    } catch (e) {
+      this.error = why(e)
+    } finally {
+      this.asking = false
+    }
+    if (this.auth !== 'full') this.d.notice({ msg: tr(this.d.lang(), 'calDenied'), sub: tr(this.d.lang(), 'calDeniedSub') })
+    else await this.loadCalendars()
+    this.emit()
+    return this.auth === 'full'
+  }
+
+  /** 状态变了（「同步到日历」那边变了也走这里）：同步刚建了（或重建了）「画布今日」日历，日历的列表重读一次 */
+  async refreshState() {
+    const id = this.d.sync().calendar?.id
+    if (id && this.active() && !this.cals.some((c) => c.id === id)) await this.loadCalendars()
+    this.emit()
   }
 
   private emit() {
@@ -108,7 +146,7 @@ export class CalendarLink {
 
   /** 打开软件：开着「显示系统日历的日程」才问一下授权（不弹窗）、读日历的列表；没开过的不为这个起小助手 */
   async refresh(): Promise<CalState> {
-    if (!this.helper.available || !this.show()) return this.emit(), this.state()
+    if (!this.helper.available || (!this.show() && !this.d.settings().calendar.sync)) return this.emit(), this.state()
     try {
       this.auth = (await this.helper.request<{ auth: RemAuth }>('calStatus')).auth
     } catch (e) {
@@ -183,22 +221,31 @@ export class CalendarLink {
     this.hidden.check()
   }
 
-  /** 这几天（本地日子，都含）的日程，交给 @cn/calendar 画；没开、没授权是空的；不在这里显示的日历不给 */
+  /**
+   * 这几天（本地日子，都含）的日程，交给 @cn/calendar 画：库里的日程行（不看开关，能改）加上系统日历的（开着、给了权限才有，只读）。
+   * 系统日历里我们写出去、带编号的那些跳过（画的是笔记里那一行）；不在这里显示的日历不给
+   */
   async events(from: string, to: string): Promise<CalEvent[]> {
-    if (!this.active()) return []
+    const own = this.d.sync().calendar?.id ?? null
+    const ownCal = own ? this.cals.find((c) => c.id === own) : undefined
+    const mine = this.d.noteEvents(from, to, ownCal?.color ?? '#0A7EA4')
+    if (!this.active()) return mine
     try {
       const { events } = await this.helper.request<{ events: HelperEvent[] }>('events', { from, to })
       const byId = new Map(this.cals.map((c) => [c.id, c]))
       const hidden = this.hidden.get()
       const off = new Set(this.cals.filter((c) => isHidden(c, hidden, this.cals)).map((c) => c.id))
-      return events.filter((e) => !off.has(e.calendar)).map((e) => {
-        const c = byId.get(e.calendar)
-        return { id: e.id, title: e.title, calendar: c?.title ?? '', color: c?.color ?? GREY, allDay: e.allDay, start: e.start, end: e.end }
-      })
+      const sys = events
+        .filter((e) => !off.has(e.calendar) && !(idFromEvent(e.url ?? null, null) && !e.attendees))
+        .map((e) => {
+          const c = byId.get(e.calendar)
+          return { id: e.id, title: e.title, calendar: c?.title ?? '', color: c?.color ?? GREY, allDay: e.allDay, start: e.start, end: e.end }
+        })
+      return [...mine, ...sys]
     } catch (e) {
       this.error = why(e)
       this.emit()
-      return []
+      return mine
     }
   }
 

@@ -16,7 +16,7 @@ test('连接卡：一颗按钮先问日历再问提醒事项；日程只读画�
     await expect(page.locator('.vhead .t2')).toHaveText('11月22日 – 11月28日 · 尚未连接系统日历')
     const card = page.locator('[data-part="连接系统日历"]')
     await expect(card.locator('b')).toHaveText('连接系统日历和提醒事项')
-    await expect(card.locator('li')).toHaveText(['系统问能不能访问日历：点「允许完全访问」', '系统问能不能访问提醒事项：点「好」'])
+    await expect(card.locator('li')).toHaveText(['系统问能不能访问日历：点「允许完全访问」', '系统问能不能访问提醒事项：点「允许」'])
     await expect(page.locator('.cal-blk.ev')).toHaveCount(0)
     await card.getByRole('button', { name: '连接系统日历和提醒事项' }).click()
     await expect(page.locator('.toast')).toContainText('连上了系统日历和提醒事项')

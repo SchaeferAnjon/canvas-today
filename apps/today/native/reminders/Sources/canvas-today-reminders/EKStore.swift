@@ -143,13 +143,49 @@ final class EKStore: ReminderStore, CalendarStore {
     Item(
       rid: r.calendarItemIdentifier, title: r.title ?? "", notes: r.notes, url: r.url?.absoluteString, due: r.dueDateComponents.flatMap { Dates.dueString($0, tz: tz) }, completed: r.isCompleted,
       completedAt: r.completionDate.map { Dates.local($0, tz: tz) }, priority: r.priority, alarms: (r.alarms ?? []).map(alarm), rules: rules ? (r.recurrenceRules ?? []).map(rule) : nil,
-      created: Dates.ms(r.creationDate), modified: Dates.ms(r.lastModifiedDate), list: r.calendar?.calendarIdentifier)
+      created: Dates.ms(r.creationDate), modified: Dates.ms(r.lastModifiedDate), list: r.calendar?.calendarIdentifier, external: r.calendarItemExternalIdentifier)
+  }
+
+  /// Rule → EKRecurrenceRule（提醒事项和日程一样）
+  private func ekRule(_ r: Rule) throws -> EKRecurrenceRule {
+    let freq: EKRecurrenceFrequency
+    switch r.freq {
+    case "daily": freq = .daily
+    case "weekly": freq = .weekly
+    case "monthly": freq = .monthly
+    case "yearly": freq = .yearly
+    default: throw StoreError("badRequest", "重复规则写法不对：\(r.freq)")
+    }
+    var end: EKRecurrenceEnd?
+    if let c = r.end?.count { end = EKRecurrenceEnd(occurrenceCount: c) }
+    if let d = r.end?.date, let at = Dates.date(local: d + "T23:59", tz: tz) { end = EKRecurrenceEnd(end: at) }
+    let days = try r.days?.map { d -> EKRecurrenceDayOfWeek in
+      guard let w = EKWeekday(rawValue: d.day) else { throw StoreError("badRequest", "星期写法不对") }
+      return EKRecurrenceDayOfWeek(w, weekNumber: d.week)
+    }
+    return EKRecurrenceRule(
+      recurrenceWith: freq, interval: max(1, r.interval), daysOfTheWeek: days, daysOfTheMonth: r.monthDays?.map { NSNumber(value: $0) }, monthsOfTheYear: r.months?.map { NSNumber(value: $0) },
+      weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: r.setPositions?.map { NSNumber(value: $0) }, end: end)
+  }
+
+  private func ekRules(_ v: JSONValue) throws -> [EKRecurrenceRule] {
+    guard let a = v.array else { throw StoreError("badRequest", "rules 要是数组") }
+    return try a.map { j in
+      guard let data = j.line().data(using: .utf8), let r = try? JSONDecoder().decode(Rule.self, from: data) else { throw StoreError("badRequest", "重复规则写法不对") }
+      return try ekRule(r)
+    }
   }
 
   func fetch(list: String, rules: Bool, completed: Bool) throws -> [Item] {
     let c = try calendar(list)
     let p = completed ? store.predicateForReminders(in: [c]) : store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [c])
     return try fetchSync(p).map { item($0, rules: rules) }
+  }
+
+  func recent(exclude: String, since: Int64) throws -> [Item] {
+    let cals = store.calendars(for: .reminder).filter { $0.calendarIdentifier != exclude }
+    if cals.isEmpty { return [] }
+    return try fetchSync(store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: cals)).filter { Dates.ms($0.creationDate) >= since }.map { item($0, rules: true) }
   }
 
   /// 照给了的那几项改（规矩同 MemoryStore.apply）
@@ -177,6 +213,10 @@ final class EKStore: ReminderStore, CalendarStore {
       case "priority":
         guard let p = v.int, (0...9).contains(p) else { throw StoreError("badRequest", "priority 是 0–9") }
         r.priority = p
+      case "rules":
+        // 先拿掉旧的再放新的（空数组就是不重复了）；重复的提醒要有到期日，due 和 rules 一起给
+        for old in r.recurrenceRules ?? [] { r.removeRecurrenceRule(old) }
+        for x in try ekRules(v) { r.addRecurrenceRule(x) }
       case "alarms":
         guard let a = v.array else { throw StoreError("badRequest", "alarms 要是数组") }
         r.alarms = try a.compactMap { j -> EKAlarm? in
@@ -268,7 +308,149 @@ final class EKStore: ReminderStore, CalendarStore {
   }
 
   func calendars() throws -> [CalInfo] {
-    store.calendars(for: .event).map { CalInfo(id: $0.calendarIdentifier, title: $0.title, color: hex($0.cgColor), source: $0.source?.title ?? "") }
+    store.calendars(for: .event).map { CalInfo(id: $0.calendarIdentifier, title: $0.title, color: hex($0.cgColor), source: $0.source?.title ?? "", icloud: $0.source.map(isICloud) ?? false) }
+  }
+
+  // ---------- 日历双向同步（task-4wcw1）：只写 iCloud 下的「画布今日」 ----------
+
+  /// iCloud 账户里能放日程的那个
+  private func icloudEventSource() -> EKSource? {
+    store.sources.first { isICloud($0) && !$0.calendars(for: .event).isEmpty }
+  }
+
+  func ensureCalendar(title: String) throws -> CalInfo? {
+    guard let src = icloudEventSource() else { return nil }
+    let info = { (c: EKCalendar) in CalInfo(id: c.calendarIdentifier, title: c.title, color: self.hex(c.cgColor), source: src.title, icloud: true) }
+    if let c = store.calendars(for: .event).first(where: { $0.title == title && $0.source?.sourceIdentifier == src.sourceIdentifier }) { return info(c) }
+    let c = EKCalendar(for: .event, eventStore: store)
+    c.title = title
+    c.source = src
+    c.cgColor = CGColor(srgbRed: 10 / 255, green: 126 / 255, blue: 164 / 255, alpha: 1)
+    try store.saveCalendar(c, commit: true)
+    quiet()
+    return info(c)
+  }
+
+  private func eventCalendar(_ id: String) throws -> EKCalendar {
+    guard let c = store.calendar(withIdentifier: id), c.allowedEntityTypes.contains(.event) else { throw StoreError("calendarGone", "没有这个日历：\(id)") }
+    return c
+  }
+
+  private func day(_ d: Date) -> String { String(Dates.local(d, tz: tz).prefix(10)) }
+
+  private func calItem(_ e: EKEvent, occurrence: String?) -> CalItem {
+    let s = Dates.local(e.startDate, tz: tz)
+    let start = e.isAllDay ? String(s.prefix(10)) : s
+    let end = e.isAllDay ? max(start, day(e.endDate.addingTimeInterval(-1))) : Dates.local(e.endDate, tz: tz)
+    return CalItem(
+      eid: e.eventIdentifier ?? e.calendarItemIdentifier, external: e.calendarItemExternalIdentifier, url: e.url?.absoluteString, title: e.title ?? "", allDay: e.isAllDay, start: start, end: end,
+      location: e.location, notes: e.notes, rules: (e.recurrenceRules ?? []).map(rule), attendees: e.hasAttendees, created: Dates.ms(e.creationDate), modified: Dates.ms(e.lastModifiedDate),
+      occurrence: occurrence, calendar: e.calendar?.calendarIdentifier ?? "")
+  }
+
+  private func range(_ from: String, _ to: String) throws -> (Date, Date) {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = tz
+    guard let a = Dates.date(local: from + "T00:00", tz: tz), let last = Dates.date(local: to + "T00:00", tz: tz), let b = cal.date(byAdding: .day, value: 1, to: last) else {
+      throw StoreError("badRequest", "日子写法不对")
+    }
+    return (a, b)
+  }
+
+  /// EventKit 一次最多查 4 年：分段查
+  private func eventsIn(_ cals: [EKCalendar], _ a: Date, _ b: Date) -> [EKEvent] {
+    var out: [EKEvent] = []
+    var cur = a
+    while cur < b {
+      let next = min(b, cur.addingTimeInterval(3 * 365 * 86400))
+      out += store.events(matching: store.predicateForEvents(withStart: cur, end: next, calendars: cals))
+      cur = next
+    }
+    return out
+  }
+
+  func calItems(calendar: String, from: String, to: String) throws -> [CalItem] {
+    let c = try eventCalendar(calendar)
+    let (a, b) = try range(from, to)
+    var seen = Set<String>()
+    var out: [CalItem] = []
+    for e in eventsIn([c], a, b) {
+      if e.isDetached {
+        out.append(calItem(e, occurrence: e.occurrenceDate.map(day)))
+        continue
+      }
+      let id = e.eventIdentifier ?? e.calendarItemIdentifier
+      guard !seen.contains(id) else { continue }
+      seen.insert(id)
+      // 重复的：系列的第一次（event(withIdentifier:) 给的就是）
+      out.append(calItem(e.hasRecurrenceRules ? (store.event(withIdentifier: id) ?? e) : e, occurrence: nil))
+    }
+    return out
+  }
+
+  func calGet(eids: [String]) throws -> [CalItem] {
+    eids.compactMap { store.event(withIdentifier: $0) }.map { calItem($0, occurrence: nil) }
+  }
+
+  private func applyEvent(_ f: [String: JSONValue], to e: EKEvent) throws {
+    let allDay = f["allDay"]?.bool ?? e.isAllDay
+    e.isAllDay = allDay
+    for (k, v) in f {
+      switch k {
+      case "title": e.title = v.string ?? ""
+      case "allDay": break
+      case "start":
+        guard let s = v.string, let d = allDay ? Dates.date(local: String(s.prefix(10)) + "T00:00", tz: tz) : Dates.date(local: s, tz: tz) else { throw StoreError("badRequest", "start 写法不对") }
+        e.startDate = d
+      case "end":
+        guard let s = v.string, let d = allDay ? Dates.date(local: String(s.prefix(10)) + "T23:59", tz: tz) : Dates.date(local: s, tz: tz) else { throw StoreError("badRequest", "end 写法不对") }
+        e.endDate = d
+      case "location": e.location = v.string
+      case "notes": e.notes = v.string
+      case "url": e.url = v.string.flatMap { URL(string: $0) }
+      case "rules":
+        for old in e.recurrenceRules ?? [] { e.removeRecurrenceRule(old) }
+        for x in try ekRules(v) { e.addRecurrenceRule(x) }
+      default: throw StoreError("badRequest", "不认识的项：\(k)")
+      }
+    }
+  }
+
+  func calCreate(calendar: String, fields: [String: JSONValue]) throws -> String {
+    let e = EKEvent(eventStore: store)
+    e.calendar = try eventCalendar(calendar)
+    try applyEvent(fields, to: e)
+    try store.save(e, span: .thisEvent, commit: false)
+    return e.eventIdentifier ?? e.calendarItemIdentifier
+  }
+
+  /// 重复日程原来那天的那一次
+  private func occurrence(_ eid: String, _ date: String) throws -> EKEvent? {
+    guard let s = store.event(withIdentifier: eid), let c = s.calendar else { return nil }
+    let (a, b) = try range(Recur.add(date, -1), Recur.add(date, 1))
+    return eventsIn([c], a, b).first { $0.eventIdentifier == eid && ($0.occurrenceDate.map(day) ?? day($0.startDate)) == date }
+  }
+
+  func calUpdate(eid: String, occurrence o: String?, span: String, fields: [String: JSONValue]) throws -> Bool {
+    let found: EKEvent?
+    if let o { found = try occurrence(eid, o) } else { found = store.event(withIdentifier: eid) }
+    guard let e = found else { return false }
+    try applyEvent(fields, to: e)
+    try store.save(e, span: span == "this" ? .thisEvent : .futureEvents, commit: false)
+    return true
+  }
+
+  func calRemove(eid: String, occurrence o: String?, span: String) throws -> Bool {
+    let found: EKEvent?
+    if let o { found = try occurrence(eid, o) } else { found = store.event(withIdentifier: eid) }
+    guard let e = found else { return false }
+    try store.remove(e, span: span == "this" ? .thisEvent : .futureEvents, commit: false)
+    return true
+  }
+
+  func calCommit() throws {
+    try store.commit()
+    quiet()
   }
 
   func events(from: String, to: String) throws -> [EventItem] {
@@ -286,9 +468,9 @@ final class EKStore: ReminderStore, CalendarStore {
         // 全天的：结束时刻往前一秒是最后一天（EventKit 有的给当天 23:59:59，有的给第二天零点）
         let first = String(start.prefix(10))
         let end = String(Dates.local(e.endDate.addingTimeInterval(-1), tz: tz).prefix(10))
-        return EventItem(id: id, title: e.title ?? "", calendar: e.calendar?.calendarIdentifier ?? "", allDay: true, start: first, end: max(first, end))
+        return EventItem(id: id, title: e.title ?? "", calendar: e.calendar?.calendarIdentifier ?? "", allDay: true, start: first, end: max(first, end), url: e.url?.absoluteString, attendees: e.hasAttendees)
       }
-      return EventItem(id: id, title: e.title ?? "", calendar: e.calendar?.calendarIdentifier ?? "", allDay: false, start: start, end: Dates.local(e.endDate, tz: tz))
+      return EventItem(id: id, title: e.title ?? "", calendar: e.calendar?.calendarIdentifier ?? "", allDay: false, start: start, end: Dates.local(e.endDate, tz: tz), url: e.url?.absoluteString, attendees: e.hasAttendees)
     }
   }
 }

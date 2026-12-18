@@ -8,7 +8,8 @@ const notesAssets = resolve(__dirname, '../notes/src/renderer/assets')
 const aiChatAssets = resolve(__dirname, '../../packages/ai-chat/src/assets')
 
 export default defineConfig({
-  main: { build: { externalizeDeps: true } },
+  // canvas-today：命令行工具（task-4wcw1，@cn/agent-access/cli），画布笔记也带一份；用包里的 Electron 当 Node 跑（resources 里同一个启动脚本）
+  main: { build: { externalizeDeps: true, rollupOptions: { input: { index: resolve(__dirname, 'src/main/index.ts'), 'canvas-today': resolve(__dirname, '../../packages/agent-access/src/cli-main.ts') } } } },
   preload: { build: { externalizeDeps: false } },
   renderer: {
     plugins: [react()],

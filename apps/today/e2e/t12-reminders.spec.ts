@@ -1,6 +1,6 @@
 /**
  * 提醒事项（task-b9y8i，用户选 A）：带 🔔 的待办镜像进 iCloud 提醒事项的「画布今日」列表，镜像了的本机不再排通知；
- * 在提醒事项里勾掉、改时间、改标题写回库里那一行，删掉那条只去掉 🔔；导入提醒事项一次搬家、能撤回。
+ * 在提醒事项里勾掉、改时间、改标题写回库里那一行，删掉那条（隔一会儿再看还不在）笔记里那一行移到最近删除（task-4wcw1）；导入提醒事项一次搬家、能撤回。
  * 小助手是真的那个程序（native/reminders），但带 --memory：提醒事项是临时目录里的假的（reminders-mem.json），不碰真的。
  * 「在提醒事项 App 里改」用 globalThis.ctRem.external(...) 让小助手像人一样改（改完它照样发「外面改了」）。
  */
@@ -37,13 +37,13 @@ const L = {
     settings: '设置',
     calRem: '日历和提醒事项',
     connect: '连接提醒事项',
-    mirror: '镜像进提醒事项',
+    mirror: '同步到提醒事项',
     offSub: '画布今日',
     connected: /已连接 iCloud/,
     remind: '提醒',
     rings: '提醒事项里响',
     deleted: '已在提醒事项中删除「交论文初稿」',
-    deletedSub: '库里这一条还在，去掉了提醒，到点不响',
+    deletedSub: '笔记中的这一行已移到最近删除',
     connectedToast: '已连接提醒事项：4 条带提醒的待办已添加到「画布今日」',
     status: '提醒事项已连接',
 
@@ -52,13 +52,13 @@ const L = {
     settings: 'Settings',
     calRem: 'Calendar & Reminders',
     connect: 'Connect Reminders',
-    mirror: 'Mirror to Reminders',
+    mirror: 'Sync with Reminders',
     offSub: 'Canvas Today',
     connected: /Connected to iCloud/,
     remind: 'Remind',
     rings: 'Rings in Reminders',
     deleted: 'Deleted in Reminders: “交论文初稿”',
-    deletedSub: 'its reminder was removed',
+    deletedSub: 'moved to Recently Deleted',
     connectedToast: 'Connected to Reminders: 4 to-dos with a reminder are in “Canvas Today”',
     status: 'Reminders connected',
 
@@ -85,10 +85,11 @@ async function connect(page: Page, l: (typeof L)['zh']) {
 }
 
 for (const lang of ['zh', 'en'] as const) {
-  test(`${lang}：连上提醒事项 → 带提醒的镜像过去、本机不再排通知 → 在提醒事项里勾掉、改时间、改标题写回那一行 → 删掉只去 🔔 → 我们这边勾掉、删掉同步过去`, async () => {
+  test(`${lang}：连上提醒事项 → 带提醒的镜像过去、本机不再排通知 → 在提醒事项里勾掉、改时间、改标题写回那一行 → 删掉移到最近删除 → 我们这边勾掉、删掉同步过去`, async () => {
     const l = L[lang]
     // 这一条测的是写了 🔔 的那几条；「提醒所有带钟点的待办」（默认开）另在 t23
-    const run = await launch({ settings: { ...(lang === 'zh' ? LOOK('sky', 'b', 'zh') : LOOK('petrol', 'a', 'en')), remindAll: false } })
+    // CT_GONE_MS：提醒事项里不见了隔多久再看（真的是 60 秒）
+    const run = await launch({ settings: { ...(lang === 'zh' ? LOOK('sky', 'b', 'zh') : LOOK('petrol', 'a', 'en')), remindAll: false }, env: { CT_GONE_MS: '500' } })
     const { page } = run
     try {
       const s = await connect(page, l)
@@ -141,9 +142,10 @@ for (const lang of ['zh', 'en'] as const) {
       await external(run, { op: 'setTitle', task: tripId, title: '订冰岛租车（四驱）' })
       await expect.poll(() => run.read('生活/冰岛行程.md'), { timeout: 10_000 }).toContain(`- [ ] 订冰岛租车（四驱） 📅 2026-11-25 19:00 🔔 准时 🆔 ${tripId}\n`)
 
-      // 在提醒事项里删掉那条 → 库里这一条留着，只去掉 🔔，提示一次（带撤销）
+      // 在提醒事项里删掉那条 → 隔一会儿再看还不在，笔记里那一行移到最近删除，提示一次（带撤销）
       await external(run, { op: 'delete', task: paperId })
-      await expect.poll(() => run.read('写作/小论文计划.md'), { timeout: 10_000 }).toContain(`- [ ] 交论文初稿 📅 2026-11-23 15:00 ⏫ 🆔 ${paperId}\n`)
+      await expect.poll(() => run.read('写作/小论文计划.md'), { timeout: 10_000 }).not.toContain('交论文初稿')
+      expect(run.read(`.canvas-tasks/最近删除/mac-test.jsonl`)).toContain('交论文初稿')
       await expect(page.locator('.toast')).toContainText(l.deleted)
       await expect(page.locator('.toast')).toContainText(l.deletedSub)
 
@@ -203,7 +205,7 @@ const IMP = {
     recur: '1 条的重复规则无法对应',
     lost: '子任务会搬成并列的几条',
     skip: '不导入已完成的 1 条',
-    twice: '2 条带提醒的待办将加上 🆔 并镜像到「画布今日」；不删除原条目将提醒两次',
+    twice: '2 条带提醒的待办将加上 🆔 并同步到「画布今日」；不删除原条目将提醒两次',
   },
   en: {
     importBtn: 'Import…',
@@ -219,7 +221,7 @@ const IMP = {
     recur: '1 repeat doesn’t fit',
     lost: 'Subtasks become separate to-dos',
     skip: '1 completed left out',
-    twice: '2 with a reminder get a 🆔 and mirror to “Canvas Today”; keep the originals and they’ll ring twice',
+    twice: '2 with a reminder get a 🆔 and sync with “Canvas Today”; keep the originals and they’ll ring twice',
   },
 }
 
@@ -306,7 +308,7 @@ test('没开 iCloud 提醒事项：不镜像、本机照响；顶上提示一次
     const s = await remPage(page)
     const r = s.locator('[data-row="rem"]')
     await r.getByRole('button', { name: '连接提醒事项' }).click()
-    await expect(r).toContainText('未打开 iCloud 提醒事项：不镜像，仅在本机提醒')
+    await expect(r).toContainText('未打开 iCloud 提醒事项：不同步，仅在本机提醒')
     expect(mem(run).lists).toEqual([])
     await page.keyboard.press('Escape')
     const banner = page.locator('[data-part="没开iCloud提醒事项"]')
@@ -357,15 +359,15 @@ test('关掉镜像：提醒事项里镜像的删掉、本机照响；再打开�
   try {
     const s = await connect(page, L.zh)
     await expect.poll(() => mem(run).items.length, { timeout: 10_000 }).toBe(4)
-    await s.getByRole('switch', { name: '镜像进提醒事项' }).click()
+    await s.getByRole('switch', { name: '同步到提醒事项' }).click()
     await expect.poll(() => mem(run).items.length, { timeout: 10_000 }).toBe(0)
-    await expect(page.getByTestId('toast-stack')).toContainText('已关闭镜像：已从提醒事项删除 4 条')
-    await expect(s.locator('[data-row="rem"]')).toContainText('镜像已关闭')
+    await expect(page.getByTestId('toast-stack')).toContainText('已关闭同步：已从提醒事项删除 4 条')
+    await expect(s.locator('[data-row="rem"]')).toContainText('同步已关闭')
     await expect(page.locator('.status')).not.toContainText('提醒事项已连接')
     // 本机照响：20:00 的那条
     await setClock(run, '2026-11-24T19:59:58')
     await expect.poll(async () => (await notifs(run)).map((n) => n.title), { timeout: 10_000 }).toContain('订冰岛租车')
-    await s.getByRole('switch', { name: '镜像进提醒事项' }).click()
+    await s.getByRole('switch', { name: '同步到提醒事项' }).click()
     await expect.poll(() => mem(run).items.length, { timeout: 10_000 }).toBe(4)
     await quit(run)
     // 重开：一打开就记得哪些镜像着（第一次同步完之前也不自己响）
@@ -384,7 +386,7 @@ test('关掉镜像：提醒事项里镜像的删掉、本机照响；再打开�
   }
 })
 
-test('重复的只镜像下一次那一条：在这边勾掉「交房租」，提醒事项里那条勾上、下个月那条另建一条；在提醒事项里勾掉下个月那条，库里再生成下一次', async () => {
+test('重复的交给系统重复（task-4wcw1）：在这边勾掉「交房租」，提醒事项里那一条换成指着下个月那一行（不新建、不勾）；在提醒事项里勾掉，库里再生成下一次、那边没勾的那条指着它', async () => {
   const run = await launch({ settings: { remindAll: false } })
   const { page } = run
   try {
@@ -399,11 +401,8 @@ test('重复的只镜像下一次那一条：在这边勾掉「交房租」，�
     expect(next).not.toBe(first)
     await expect
       .poll(() => mem(run).items.filter((i) => i.title === '交房租').map((i) => [i.url, i.due, i.completed]), { timeout: 10_000 })
-      .toEqual([
-        [`canvas-today://task/${first}`, '2026-12-01', true],
-        [`canvas-today://task/${next}`, '2027-01-01', false],
-      ])
-    // 反过来：在提醒事项里勾掉下个月那条 → 库里那一行勾掉、再下个月的生成，又镜像一条
+      .toEqual([[`canvas-today://task/${next}`, '2027-01-01', false]])
+    // 反过来：在提醒事项里勾掉（假提醒事项照 B 那种：原来那条勾上、另生成没勾的下一次）→ 库里那一行勾掉、再下个月的生成，没勾的那条指着它
     await external(run, { op: 'complete', task: next, at: '2026-11-22T11:00' })
     await expect.poll(() => run.read('生活/家务.md'), { timeout: 10_000 }).toMatch(/- \[ \] 交房租 📅 2027-02-01 🔔 准时 🔁 每月1日 ⏫ 🆔 [a-z0-9]{6}\n/)
     await expect.poll(() => mem(run).items.filter((i) => i.title === '交房租' && !i.completed).map((i) => i.due), { timeout: 10_000 }).toEqual(['2027-02-01'])
@@ -465,8 +464,9 @@ test('在提醒事项「画布今日」列表里新建的：写进 收件箱/待
   const { page } = run
   try {
     const s = await connect(page, L.zh)
-    // 设置里写一句：在这个列表里新建的也会写进哪一篇
-    await expect(s.locator('[data-row="remList"]')).toContainText('在提醒事项「画布今日」列表里新建的，也会写进 收件箱/待办.md')
+    // 同步的就是「画布今日」列表：设置里没有换列表那一行（设计稿 set-new，task-4wcw1）
+    await expect(s.locator('[data-row="rem"]')).toContainText('「画布今日」列表中')
+    await expect(s.locator('[data-row="remList"]')).toHaveCount(0)
     await page.keyboard.press('Escape')
 
     // 像在 iPhone 提醒事项里加了两条：一条带闹钟和备注、一条什么都没有

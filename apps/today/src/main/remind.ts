@@ -13,7 +13,7 @@ import type { NotifShot, TaskView } from '../shared/api'
 import { type Lang, tr } from '../shared/i18n'
 import { isoOf, localStamp, whenLabel } from '../shared/when'
 import { E2E } from './test-mode'
-import type { TaskVault } from './vault'
+import type { TaskVault } from '@cn/tasks-vault'
 import { atomicAppend } from '@cn/atomic'
 
 export type NotifAction = 'done' | Snooze | 'open' | 'click'

@@ -45,7 +45,7 @@ test('提醒所有带钟点的待办（默认开）：快速加「明天 8 点�
     const s = await calRem(run.page)
     const sw = s.getByRole('switch', { name: '提醒所有带时间的待办' })
     await expect(sw).toHaveAttribute('aria-checked', 'true')
-    await expect(s.locator('[data-row="remindAll"]')).toContainText('文件中不补写 🔔')
+    await expect(s.locator('[data-row="remindAll"]')).toContainText('有时间但没写 🔔 的待办也按时提醒')
     await run.page.keyboard.press('Escape')
     // 到点照准时响
     await setClock(run, '2026-11-23T07:59:58')

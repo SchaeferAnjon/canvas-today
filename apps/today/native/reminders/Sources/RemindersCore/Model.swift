@@ -93,10 +93,12 @@ public struct Item: Codable, Equatable {
   public var modified: Int64
   /// 在哪个列表（calendarIdentifier）
   public var list: String?
+  /// calendarItemExternalIdentifier：几台设备上一样（认领 Siri 加的那一条时照它算编号）
+  public var external: String?
 
   public init(
     rid: String, title: String, notes: String? = nil, url: String? = nil, due: String? = nil, completed: Bool, completedAt: String? = nil, priority: Int, alarms: [Alarm], rules: [Rule]? = nil,
-    created: Int64, modified: Int64, list: String? = nil
+    created: Int64, modified: Int64, list: String? = nil, external: String? = nil
   ) {
     self.rid = rid
     self.title = title
@@ -111,6 +113,7 @@ public struct Item: Codable, Equatable {
     self.created = created
     self.modified = modified
     self.list = list
+    self.external = external
   }
 
   /// 存档里少写了的项用默认的（e2e 写种子时只写要的几项）
@@ -129,6 +132,7 @@ public struct Item: Codable, Equatable {
     created = try c.decodeIfPresent(Int64.self, forKey: .created) ?? 0
     modified = try c.decodeIfPresent(Int64.self, forKey: .modified) ?? 0
     list = try c.decodeIfPresent(String.self, forKey: .list)
+    external = try c.decodeIfPresent(String.self, forKey: .external)
   }
 
   public func json(rules withRules: Bool) -> JSONValue {
@@ -145,6 +149,7 @@ public struct Item: Codable, Equatable {
       "rules": .array(withRules ? (rules ?? []).map { $0.json() } : []),
       "created": .int(created),
       "modified": .int(modified),
+      "external": .opt(external),
     ])
   }
 }
@@ -218,16 +223,68 @@ public struct CalInfo: Codable, Equatable {
   public var color: String?
   /// 账户名（iCloud、在我的 Mac 上…）
   public var source: String
+  /// 是不是 iCloud 账户下的（只往 iCloud 下名为「画布今日」的那个写）
+  public var icloud: Bool?
 
-  public init(id: String, title: String, color: String?, source: String) {
+  public init(id: String, title: String, color: String?, source: String, icloud: Bool? = nil) {
     self.id = id
     self.title = title
     self.color = color
     self.source = source
+    self.icloud = icloud
   }
 
   public func json() -> JSONValue {
-    .object(["id": .string(id), "title": .string(title), "color": .opt(color), "source": .string(source)])
+    .object(["id": .string(id), "title": .string(title), "color": .opt(color), "source": .string(source), "icloud": .bool(icloud ?? (source == "iCloud"))])
+  }
+}
+
+/// 日历同步读写的一个日程（task-4wcw1，@cn/tasks cal-sync.ts 的 CalItem）：重复的整个系列一条（start、end 是第一次），
+/// 单改过的那一次另一条，occurrence 是它原来那天。全天的 start、end 是「2026-12-20」（end 是最后一天，含）；定时的是「2026-12-18T14:00」
+public struct CalItem: Codable, Equatable {
+  /// eventIdentifier（系列的）
+  public var eid: String
+  public var external: String?
+  public var url: String?
+  public var title: String
+  public var allDay: Bool
+  public var start: String
+  public var end: String
+  public var location: String?
+  public var notes: String?
+  public var rules: [Rule]
+  /// 有参与者（邀请、会议）
+  public var attendees: Bool
+  public var created: Int64
+  public var modified: Int64
+  public var occurrence: String?
+  /// 哪个日历（calendarIdentifier）
+  public var calendar: String
+
+  public init(eid: String, external: String?, url: String?, title: String, allDay: Bool, start: String, end: String, location: String?, notes: String?, rules: [Rule], attendees: Bool, created: Int64, modified: Int64, occurrence: String?, calendar: String) {
+    self.eid = eid
+    self.external = external
+    self.url = url
+    self.title = title
+    self.allDay = allDay
+    self.start = start
+    self.end = end
+    self.location = location
+    self.notes = notes
+    self.rules = rules
+    self.attendees = attendees
+    self.created = created
+    self.modified = modified
+    self.occurrence = occurrence
+    self.calendar = calendar
+  }
+
+  public func json() -> JSONValue {
+    .object([
+      "eid": .string(eid), "external": .opt(external), "url": .opt(url), "title": .string(title), "allDay": .bool(allDay), "start": .string(start), "end": .string(end),
+      "location": .opt(location), "notes": .opt(notes), "rules": .array(rules.map { $0.json() }), "attendees": .bool(attendees), "created": .int(created), "modified": .int(modified),
+      "occurrence": .opt(occurrence), "calendar": .string(calendar),
+    ])
   }
 }
 
@@ -240,18 +297,24 @@ public struct EventItem: Codable, Equatable {
   public var allDay: Bool
   public var start: String
   public var end: String
+  /// 日程的网址（画布今日写的是 canvas-today://event/<编号>：读的时候跳过，画笔记里那一行）
+  public var url: String?
+  /// 有参与者（邀请）
+  public var attendees: Bool?
 
-  public init(id: String, title: String, calendar: String, allDay: Bool, start: String, end: String) {
+  public init(id: String, title: String, calendar: String, allDay: Bool, start: String, end: String, url: String? = nil, attendees: Bool? = nil) {
     self.id = id
     self.title = title
     self.calendar = calendar
     self.allDay = allDay
     self.start = start
     self.end = end
+    self.url = url
+    self.attendees = attendees
   }
 
   public func json() -> JSONValue {
-    .object(["id": .string(id), "title": .string(title), "calendar": .string(calendar), "allDay": .bool(allDay), "start": .string(start), "end": .string(end)])
+    .object(["id": .string(id), "title": .string(title), "calendar": .string(calendar), "allDay": .bool(allDay), "start": .string(start), "end": .string(end), "url": .opt(url), "attendees": .bool(attendees ?? false)])
   }
 
   /// 和 from…to 这几天（本地日子，都含）有没有重叠

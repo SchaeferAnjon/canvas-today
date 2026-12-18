@@ -3,8 +3,9 @@
  * - 那组键怎么写（⌃⌥⇧⌘ + 键，和菜单里一个写法；默认 ⌥⇧T，和滴答清单的 ⌥⇧A 一个手势）、写成 Electron 的 accelerator、哪些不能给、哪些常被别的软件占着；
  * - #清单 写进哪一篇：先对笔记名，再对文件夹名，再模糊找（名字里有这几个字），按最近改过的排；⌘↵ 在这几篇和收件箱之间换。
  */
+import { comparePath } from '@cn/tasks'
+import { INBOX_NOTE, notesFor } from '@cn/tasks-vault/notes'
 import type { NoteView } from './api'
-import { INBOX_NOTE } from './brand'
 import type { Lang } from './i18n'
 
 export const DEFAULT_QUICK_KEY = '⌥⇧T'
@@ -135,29 +136,8 @@ export const QUICK_KEY_SUGGEST = ['⌥⇧T', '⌃⌥N', '⌃⌥⌘T']
 /** 比名字用的：小写、去掉空白（「#小论文计划」对得上叫「小论文 计划」的那篇；# 后面的字到空白为止，带空格的名字只能这样写） */
 const low = (s: string) => s.toLowerCase().replace(/\s+/g, '')
 
-/**
- * #清单 对上哪几篇（最像的在前，最多 6 篇）：笔记名一样 → 文件夹名一样（那个文件夹里和它同名的、叫「待办」的、最近改的）→
- * 笔记名里有这几个字 → 文件夹里有这几个字。只算有待办的笔记（索引里的 notes）；收件箱那篇不在这里（⌘↵ 换的时候最后一个是它）。
- */
-export function notesFor(notes: readonly NoteView[], list: string): NoteView[] {
-  const n = low(list.trim())
-  if (!n) return []
-  const recent = (a: NoteView, b: NoteView) => b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path)
-  const last = (x: NoteView) => low(x.folder.split(' › ').pop() ?? '')
-  const pool = notes.filter((x) => x.path !== INBOX_NOTE)
-  const out: NoteView[] = []
-  const put = (xs: NoteView[]) => xs.forEach((x) => !out.includes(x) && out.push(x))
-  put(pool.filter((x) => low(x.title) === n).sort(recent))
-  const inFolder = pool.filter((x) => last(x) === n)
-  put(inFolder.filter((x) => low(x.title) === n || x.title === '待办'))
-  put(inFolder.sort(recent))
-  // 一个字的「#a」模糊找会对上一大片：两个字起才模糊找
-  if ([...n].length >= 2) {
-    put(pool.filter((x) => low(x.title).includes(n)).sort(recent))
-    put(pool.filter((x) => low(x.folder).includes(n)).sort(recent))
-  }
-  return out.slice(0, 6)
-}
+/** #清单 对上哪几篇：读写核心里那一份（加待办写进哪篇也用它） */
+export { notesFor }
 
 // ---------- 打 # 和 ! 时的候选 ----------
 
@@ -191,7 +171,7 @@ export function tokenAt(text: string, caret: number): SugToken | null {
  */
 export function listSuggest(notes: readonly NoteView[], q: string): NoteView[] {
   const pool = notes.filter((x) => x.path !== INBOX_NOTE)
-  const recent = (a: NoteView, b: NoteView) => b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path)
+  const recent = (a: NoteView, b: NoteView) => b.mtimeMs - a.mtimeMs || comparePath(a.path, b.path)
   const n = low(q)
   if (!n) return [...pool].sort(recent).slice(0, 6)
   const out = notesFor(notes, q)

@@ -19,7 +19,7 @@ import { TABLES } from '../shared/i18n'
 import { clashOf, keyDef } from '../shared/keymap'
 import { activeSkin, allSkins, panelsGlass, SKINS, skinOf } from '../../../notes/src/shared/appearance'
 import { themeInfo } from '../../../notes/src/shared/vscode-theme'
-import type { AiSettingsView, JournalInfo, QuickKeyState, RemList } from '../shared/api'
+import type { AiSettingsView, JournalInfo, OwnerState, QuickKeyState, RemList } from '../shared/api'
 import { comboOf, DEFAULT_QUICK_KEY, QUICK_KEY_SUGGEST, quickKeyOften, quickKeyProblem } from '../shared/quick'
 import type { TodayAppearance, TodaySettings } from '../shared/settings'
 import { INBOX_NOTE } from '../shared/brand'
@@ -28,6 +28,10 @@ import { nowMs, refreshAi, reloadState, saveSettings, setLook, useData, useLang 
 import { type AiPick, type ApiId, isApi, pickLabel, SOURCE_LABEL } from '@cn/ai-engines/shared'
 import { AiPicker } from '@cn/ai-chat/ai-picker'
 import { EngineLogo, useT } from './ui'
+import { AccessPage } from '@cn/agent-access/ui'
+import { EN as NOTES_EN } from '../../../notes/src/shared/i18n/en'
+import { translate } from '../../../notes/src/shared/i18n/core'
+import { clockOf, dayLabel, isoOf } from '../shared/when'
 
 export type SettingsPage = SettingsPageId
 
@@ -46,11 +50,13 @@ const SKIN_NOTE_EN: Record<string, string> = {
   graphite: 'Dispatch black: no dividers, white buttons on black',
 }
 
-const PAGES: { id: SettingsPage; icon: CodiconName; name: 'sGeneral' | 'sPlan' | 'sLook' | 'sCalRem' | 'sAi' | 'sVault' | 'sFamily' | 'sKeys'; desc: 'sGeneralDesc' | 'sPlanDesc' | 'sLookDesc' | 'sCalRemDesc' | 'sAiDesc' | 'sVaultDesc' | 'sFamilyDesc' | 'sKeysDesc' }[] = [
+const PAGES: { id: SettingsPage; icon: CodiconName; name: 'sGeneral' | 'sPlan' | 'sLook' | 'sCalRem' | 'sAi' | 'sAccess' | 'sVault' | 'sFamily' | 'sKeys'; desc: 'sGeneralDesc' | 'sPlanDesc' | 'sLookDesc' | 'sCalRemDesc' | 'sAiDesc' | 'sAccessDesc' | 'sVaultDesc' | 'sFamilyDesc' | 'sKeysDesc' }[] = [
   { id: 'general', icon: 'settings-gear', name: 'sGeneral', desc: 'sGeneralDesc' },
   { id: 'look', icon: 'symbol-color', name: 'sLook', desc: 'sLookDesc' },
   { id: 'calrem', icon: 'calendar', name: 'sCalRem', desc: 'sCalRemDesc' },
   { id: 'ai', icon: 'sparkle', name: 'sAi', desc: 'sAiDesc' },
+  // 对外接口（task-4wcw1）：和画布笔记同一页（@cn/agent-access/ui），同一份开关、钥匙、调用记录
+  { id: 'access', icon: 'arrow-swap', name: 'sAccess', desc: 'sAccessDesc' },
   { id: 'vault', icon: 'library', name: 'sVault', desc: 'sVaultDesc' },
   { id: 'plan', icon: 'rocket', name: 'sPlan', desc: 'sPlanDesc' },
   { id: 'family', icon: 'multiple-windows', name: 'sFamily', desc: 'sFamilyDesc' },
@@ -87,7 +93,7 @@ export function SettingsDialog({
   /** 从软件家族「去库 ›」「去外观 ›」跳过去：翻到那一行、闪一下 */
   const [focus, setFocus] = useState<{ row: string; seq: number } | null>(null)
   const goRow = (row: string) => {
-    const to: SettingsPage = row === 'followNotes' ? 'look' : 'vault'
+    const to: SettingsPage = row === 'followNotes' ? 'look' : row.startsWith('fam-') ? 'family' : 'vault'
     setPage(to)
     setFocus({ row, seq: Date.now() })
   }
@@ -112,6 +118,7 @@ export function SettingsDialog({
       {page === 'look' && <LookPage />}
       {page === 'calrem' && <CalRemPage onImport={onImport} onGuide={onGuide} />}
       {page === 'ai' && <AiPage />}
+      {page === 'access' && <AccessSettings onGoRow={goRow} />}
       {page === 'vault' && <VaultPage />}
       {page === 'family' && <FamilySettings onGoRow={goRow} />}
       {page === 'keys' && <KeysPage />}
@@ -439,20 +446,33 @@ function LookPage() {
   )
 }
 
+/** 设置 › 对外接口：页面是画布笔记那一页（@cn/agent-access/ui），字用画布笔记的表翻，日子用画布今日的写法 */
+function AccessSettings({ onGoRow }: { onGoRow: (row: string) => void }) {
+  const t = useT()
+  const lang = useLang()
+  const tr = useMemo(() => (key: string, p?: Record<string, string | number>) => translate(lang, NOTES_EN, key, p), [lang])
+  const api = useMemo(() => window.cnMcp, [])
+  // 调用记录的时间是命令、小程序记的真实时间：和真实的今天比（不用测试拨过的钟）
+  const when = (at: number) => `${dayLabel(lang, isoOf(at), isoOf(Date.now()))} ${clockOf(at)}`
+  return <AccessPage api={api} t={tr} when={when} clock={clockOf} onGoRow={onGoRow} note={t('sAccessNote')} />
+}
+
 function CalRemPage({ onImport, onGuide }: { onImport: () => void; onGuide: () => void }) {
   const t = useT()
   const change = useChange()
   const { state, mc } = useData()
   const all = state!.settings.remindAll
   const lead = state!.settings.mcLead
+  const login = state!.settings.openAtLogin
   return (
     <>
-      <Group title={t('sRingGroup')}>
-        <Row id="calGuide" label={t('guideRow')} desc={t('guideRowSub')}>
-          <button className="sa-btn" onClick={onGuide}>
-            {t('guideRowBtn')}
-          </button>
+      <Group title={t('sSyncGroup')}>
+        <OwnerRow />
+        <Row id="openAtLogin" label={t('sLogin')} desc={t('sLoginDesc')}>
+          <Toggle on={login} label={t('sLogin')} onChange={() => change({ openAtLogin: !login }, { openAtLogin: login }, !login ? t('sTurnedOn', t('sLogin')) : t('sTurnedOff', t('sLogin')))} />
         </Row>
+      </Group>
+      <Group title={t('sRingGroup')}>
         <Row id="remindAll" label={t('sRemindAll')} desc={t('sRemindAllDesc')}>
           <Toggle on={all} label={t('sRemindAll')} onChange={() => change({ remindAll: !all }, { remindAll: all }, !all ? t('sTurnedOn', t('sRemindAll')) : t('sTurnedOff', t('sRemindAll')))} />
         </Row>
@@ -473,9 +493,10 @@ function CalRemPage({ onImport, onGuide }: { onImport: () => void; onGuide: () =
       </Group>
       <Group title={t('sCalGroup')}>
         <CalRow />
+        <CalSyncRow />
       </Group>
       <Group title={t('sRemGroup')}>
-        <RemRows onImport={onImport} />
+        <RemRows onImport={onImport} onGuide={onGuide} />
       </Group>
     </>
   )
@@ -626,7 +647,7 @@ const step = (label: string, run: () => void) => (
  * 提醒事项（task-b9y8i）：第一行是镜像开关和现在的样子（没连：「连接提醒事项」；没授权：说清楚、能打开系统设置；没开 iCloud：怎么打开、再试一次；
  * 连着：iCloud「画布今日」里几条、断开），连着时再有「放进哪个列表」「导入提醒事项」两行。动作照「版本和更新」那一行写成说明后面的链接
  */
-function RemRows({ onImport }: { onImport: () => void }) {
+function RemRows({ onImport, onGuide }: { onImport: () => void; onGuide: () => void }) {
   const t = useT()
   const lang = useLang()
   const { rem: r } = useData()
@@ -637,7 +658,8 @@ function RemRows({ onImport }: { onImport: () => void }) {
     if (ok && r!.icloud) void window.ct.remLists().then(setLists)
   }, [ok, r?.icloud, r?.list?.id])
   if (!r) return null
-  const listName = r.list?.title ?? (lang === 'zh' ? '画布今日' : 'Canvas Today')
+  const own = lang === 'zh' ? '画布今日' : 'Canvas Today'
+  const listName = r.list?.title ?? own
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true)
     try {
@@ -686,7 +708,6 @@ function RemRows({ onImport }: { onImport: () => void }) {
     right = <Toggle on={r.mirror} label={t('remRow')} onChange={() => !busy && void run(() => window.ct.remSetMirror(!r.mirror))} />
   }
   // 放进哪个列表：iCloud 里能写的列表；我们的「画布今日」还没建时也列出来（选了才建）
-  const own = lang === 'zh' ? '画布今日' : 'Canvas Today'
   const choices = lists.filter((l) => l.icloud && l.writable).map((l) => l.title)
   if (!choices.includes(listName)) choices.unshift(listName)
   const fresh = !choices.includes(own)
@@ -695,7 +716,8 @@ function RemRows({ onImport }: { onImport: () => void }) {
       <Row id="rem" label={t('remRow')} desc={<span className={r.error && r.mirror && r.connected ? 'uerr' : undefined}>{sub}</span>}>
         {right}
       </Row>
-      {ok && r.icloud && r.mirror && (
+      {/* 同步的列表定为「画布今日」（规格第 12 节，设计稿 set-new 没有这一行）；以前选过别的列表的才出这一行，能换回来 */}
+      {ok && r.icloud && r.mirror && listName !== own && (
         <Row id="remList" label={t('remListRow')} desc={t('remListSub', listName, INBOX_NOTE)}>
           <Sel
             label={t('remListRow')}
@@ -706,6 +728,11 @@ function RemRows({ onImport }: { onImport: () => void }) {
           />
         </Row>
       )}
+      <Row id="calGuide" label={t('guideRow')} desc={t('guideRowSub')}>
+        <button className="sa-btn" onClick={onGuide}>
+          {t('guideRowBtn')}
+        </button>
+      </Row>
       {ok && (
         <Row id="remImport" label={t('remImportRow')} desc={t('remImportSub')}>
           <button className="sa-btn" onClick={onImport}>
@@ -762,6 +789,68 @@ function UpdateRow({ onFlip }: { onFlip: () => void }) {
   )
 }
 
+/**
+ * 由本机同步（task-4wcw1）：库里 .canvas-tasks/同步.json 写着由哪台 Mac 同步提醒事项和日历；
+ * 开着写「本机：MacBook」，别的 Mac 在同步时写「由 X 同步」，打开就改由本机同步
+ */
+function OwnerRow() {
+  const t = useT()
+  const [o, setO] = useState<OwnerState | null>(null)
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    void window.ct.ownerState().then(setO)
+    return window.ct.onOwner(setO)
+  }, [])
+  if (!o) return null
+  const flip = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      setO(await window.ct.setOwner(!o.mine))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const sub = o.mine ? t('ownerOnSub', o.me) : o.device ? t('ownerOtherSub', o.device) : t('ownerOffSub')
+  return (
+    <Row id="owner" label={t('ownerRow')} desc={sub}>
+      <Toggle on={o.mine} label={t('ownerRow')} onChange={() => void flip()} />
+    </Row>
+  )
+}
+
+/** 同步到日历（task-4wcw1）：默认关；打开时说明会在 iCloud 里新建「画布今日」日历，第一次要日历权限 */
+function CalSyncRow() {
+  const t = useT()
+  const { cal: c } = useData()
+  const [busy, setBusy] = useState(false)
+  if (!c || !c.available) return null
+  const s = c.sync
+  const flip = async () => {
+    if (busy) return
+    setBusy(true)
+    try {
+      await window.ct.calSync(!s.on)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const sub = !s.on
+    ? t('calSyncOffSub')
+    : s.noICloud
+      ? t('calSyncNoICloudRowSub')
+      : s.error
+        ? <span className="uerr">{s.error}</span>
+        : s.active && s.calendar
+          ? t('calSyncOnRowSub', s.calendar.title, s.count)
+          : t('calSyncOffSub')
+  return (
+    <Row id="calSync" label={t('calSyncRow')} desc={sub}>
+      <Toggle on={s.on} label={t('calSyncRow')} onChange={() => void flip()} />
+    </Row>
+  )
+}
+
 /** 日历（task-ykkoz）：「显示系统日历的日程」开关和现在的样子；第一次打开时系统问一次，没给就说清楚、能打开系统设置 */
 function CalRow() {
   const t = useT()
@@ -787,7 +876,8 @@ function CalRow() {
         {step(t('remOpenPrivacy'), () => void window.ct.calOpenPrivacy())}
       </>
     )
-  else sub = c.active ? t('calOnSub', c.calendars.filter((x) => !x.hidden).length) : t('calOffSub')
+  // 同步到日历开着：「画布今日」那个日历两边同步，数的是其他只读的（设计稿 set-new）
+  else sub = !c.active ? t('calOffSub') : c.sync.active ? t('calOnSubSync', c.calendars.filter((x) => !x.hidden && x.id !== c.sync.calendar?.id).length) : t('calOnSub', c.calendars.filter((x) => !x.hidden).length)
   return (
     <Row id="cal" label={t('calRow')} desc={sub}>
       <Toggle on={c.active} label={t('calRow')} onChange={() => c.available && void flip()} />

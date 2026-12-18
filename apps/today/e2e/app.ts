@@ -43,6 +43,8 @@ export interface LaunchOpts {
   root?: string
   /** 录屏放进这个目录（Playwright recordVideo，交付页的录屏用） */
   video?: string
+  /** 在后台打开（--background，task-4wcw1 规格第 13 节）：不建窗口，page 是 null，等第一次建窗口时用 app.waitForEvent('window') 拿 */
+  background?: boolean
 }
 
 /** 测试里的设置：外观定死；排一天（打开时先排一天）关着，老测试照旧从「今天」开始 */
@@ -81,7 +83,7 @@ export async function launch(o: LaunchOpts = {}): Promise<Running> {
     ...(o.video ? { recordVideo: { dir: o.video, size: o.size ?? { width: 1420, height: 799 } } } : {}),
     executablePath: process.env.CT_PKG ? join(process.env.CT_PKG, 'Contents/MacOS/Canvas Today') : (electronPath as unknown as string),
     // CT_E2E_MAIN=<别的构建的 out/main/index.js>：起另一份构建（交付时截修前、修后的并排图）
-    args: process.env.CT_PKG ? [] : [process.env.CT_E2E_MAIN ?? join(__dirname, '../out/main/index.js')],
+    args: [...(process.env.CT_PKG ? [] : [process.env.CT_E2E_MAIN ?? join(__dirname, '../out/main/index.js')]), ...(o.background ? ['--background'] : [])],
     env: {
       ...process.env,
       CT_E2E: '1',
@@ -98,11 +100,13 @@ export async function launch(o: LaunchOpts = {}): Promise<Running> {
       ...(o.env ?? {}),
     },
   })
-  const page = await app.firstWindow()
-  await page.setViewportSize(o.size ?? { width: 1420, height: 799 })
-  await expect(page.locator('.win')).toBeVisible()
-  // 等界面把事件都挂上（第一个快捷键不丢）
-  await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0)))))
+  const page = o.background ? (null as unknown as Page) : await app.firstWindow()
+  if (!o.background) {
+    await page.setViewportSize(o.size ?? { width: 1420, height: 799 })
+    await expect(page.locator('.win')).toBeVisible()
+    // 等界面把事件都挂上（第一个快捷键不丢）
+    await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 0)))))
+  }
   return {
     app,
     page,

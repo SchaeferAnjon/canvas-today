@@ -1,6 +1,6 @@
 /** 画布订阅写进来的稍后读（shared/feeds-link.ts）：显示链接的字、改标题时链接接回去，别的行不受影响 */
 import { describe, expect, it } from 'vitest'
-import { feedsSrcOf, isFeedsUrl, withFeedsLink } from '../src/shared/feeds-link'
+import { feedsSrcOf, isFeedsUrl, withFeedsLink } from '@cn/tasks-vault/feeds-link'
 
 describe('画布订阅的稍后读', () => {
   it('认出链接：显示「读：标题」，记着链接；没有 canvas-feeds 链接的是 null', () => {

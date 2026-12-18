@@ -23,8 +23,10 @@ import {
   importPath,
   isInbound,
   makeId,
+  ruleKey,
   MIRROR_LIST,
   type MirrorBase,
+  parseTaskLine,
   type MirrorNotice,
   mirrorSource,
   planMirror,
@@ -37,12 +39,13 @@ import {
   UNTITLED,
   type WriteBack,
 } from '@cn/tasks'
-import type { ImportPreview, ImportResult, Notice, RemAuth, RemList, RemState } from '../shared/api'
+import type { ImportPreview, ImportResult, Notice, RemAuth, RemList, RemState, RemUnclaimed } from '../shared/api'
 import { INBOX_NOTE, noteUrl } from '../shared/brand'
 import { type Args, type Key, type Lang, tr } from '../shared/i18n'
 import type { RemSettings, TodaySettings } from '../shared/settings'
+import { now as clockNow } from './clock'
 import { HelperError, type RemHelper } from './rem-helper'
-import { ReadOnlyError, type TaskVault } from './vault'
+import { ReadOnlyError, type TaskVault, trashItems } from '@cn/tasks-vault'
 import { atomicWriteSync } from '@cn/atomic'
 
 interface VaultMirror {
@@ -50,6 +53,10 @@ interface VaultMirror {
   pendingGone: Record<string, number>
   /** 提示过一次的（deleted:<🆔>、conflict:<🆔>:<哪一样>、readonly:<路径>） */
   noticed: string[]
+  /** 从什么时候起数别的列表里新加的（第一次同步时记下，以前就在的不算「未收入」） */
+  since?: number
+  /** 「收入」时看过、没选的（不再算未收入） */
+  seen?: string[]
 }
 
 interface MirrorFile {
@@ -72,6 +79,8 @@ interface HelperList {
 }
 
 export interface MirrorDeps {
+  /** 提醒事项里不见了隔多久算删了（端到端测试调短；不给是 60 秒） */
+  goneAfter?: number
   settings: () => TodaySettings
   saveRem: (p: Partial<RemSettings>) => void
   lang: () => Lang
@@ -80,6 +89,12 @@ export interface MirrorDeps {
   mirroredChanged: () => void
   notice: (n: Notice) => void
   state: (s: RemState) => void
+  /** 这台设备叫什么（「最近删除」按设备分文件） */
+  device: string
+  /** 由本机同步（main/sync-owner.ts）：不是的不连接、不请求授权、不同步 */
+  mine: () => boolean
+  /** 开始同步前：库里还没写由谁同步的，写上本机 */
+  claim: () => Promise<void>
   openExternal: (url: string) => Promise<void>
   /** 把排着的提交现在提交掉（导入那一次要单独一次提交，历史里撤得干净） */
   flush: () => Promise<unknown>
@@ -123,12 +138,16 @@ function remItem(x: Record<string, unknown>): RemItem {
     alarms: alarms(x.alarms),
     created: num(x.created),
     modified: num(x.modified),
+    rules: rules(x.rules),
+    external: str(x.external),
   }
 }
 
+const rules = (v: unknown): RecurRule[] => (Array.isArray(v) ? (v as RecurRule[]).filter((u) => u && typeof u.freq === 'string' && typeof u.interval === 'number') : [])
+
 function importItem(x: Record<string, unknown>): ImportItem {
   const r = remItem(x)
-  return { ...r, rules: Array.isArray(x.rules) ? (x.rules as RecurRule[]).filter((u) => u && typeof u.freq === 'string' && typeof u.interval === 'number') : [] }
+  return { ...r, rules: r.rules ?? [] }
 }
 
 const baseOf = (f: RemFields, rid: string, at: number): MirrorBase => ({
@@ -140,6 +159,7 @@ const baseOf = (f: RemFields, rid: string, at: number): MirrorBase => ({
   alarms: JSON.stringify(f.alarms),
   notes: f.notes,
   at,
+  ...(f.rules.length ? { rules: ruleKey(f.rules) } : {}),
   ...(isInbound(f) ? { inbound: true as const } : {}),
 })
 
@@ -160,7 +180,9 @@ function say(w: WriteBack): string {
     case 'unremind':
       return `在提醒事项里删掉了「${w.title}」，去掉 🔔`
     case 'assignId':
-      return `给「${w.title}」加编号（镜像进提醒事项）`
+      return `给「${w.title}」加编号（同步到提醒事项）`
+    case 'trash':
+      return `在提醒事项里删掉了「${w.title}」`
   }
 }
 // ui-text-keep-end
@@ -221,8 +243,11 @@ export class RemMirror {
 
   private active(): boolean {
     const s = this.rem()
-    return this.helper.available && s.connected && s.mirror && this.auth === 'full' && this.icloud === true && !!s.listId
+    return this.helper.available && s.connected && s.mirror && this.auth === 'full' && this.icloud === true && !!s.listId && this.deps.mine()
   }
+
+  /** 别的列表里新加、还没收入的几条（每次同步后数一遍） */
+  private unclaimedN = 0
 
   state(): RemState {
     const s = this.rem()
@@ -240,6 +265,7 @@ export class RemMirror {
       mirrored: this.active() ? Object.values(base).filter((b) => !b.done).length : 0,
       error: this.error,
       banner: banner ? 'noICloud' : null,
+      unclaimed: this.active() ? this.unclaimedN : 0,
     }
   }
 
@@ -282,7 +308,7 @@ export class RemMirror {
 
   private async boot() {
     const s = this.rem()
-    if (!s.connected || !this.helper.available) return this.emit()
+    if (!s.connected || !this.helper.available || !this.deps.mine()) return this.emit()
     await this.refresh()
     // 小助手没回话（auth 还是 unknown）：提醒事项里那几条照样在响，先照上次的算镜像着，不让本机再响一遍
     if (this.auth === 'unknown') return this.emit()
@@ -366,6 +392,8 @@ export class RemMirror {
     })().finally(() => {
       this.running = null
       this.emit()
+      // 有不见了的：到点再看一次（第二次还不在才算删了），不等每分钟那一次
+      if (this.vault && Object.values(this.vs().base).some((b) => b?.missing !== undefined)) this.soon((this.deps.goneAfter ?? 60_000) + 500)
     })
     return this.running
   }
@@ -373,8 +401,10 @@ export class RemMirror {
   private async syncOnce() {
     const v = this.vault
     if (!v || !this.active()) return
+    await this.deps.claim()
     const s = this.rem()
     const vs = this.vs()
+    vs.since ??= Date.now()
     let items: RemItem[]
     try {
       items = (await this.helper.request<{ items: Record<string, unknown>[] }>('fetch', { list: s.listId })).items.map(remItem)
@@ -403,9 +433,10 @@ export class RemMirror {
     // 抄了好几遍的同一条只镜像显示的那一份
     // 设置「提醒所有带钟点的待办」开着：有钟点、没写 🔔 的也照「准时」镜像（没 🆔 的先加编号）
     const all = this.deps.settings().remindAll
-    const tasks = snap.tasks.filter((t) => (t.id || remindOf(t, all)) && !t.dupOf).map((t) => mirrorSource(t, (k) => done.has(k), v.mtime(t.path)))
+    const titles = new Map(snap.tasks.map((t) => [t.key, t.title]))
+    const tasks = snap.tasks.filter((t) => (t.id || remindOf(t, all)) && !t.dupOf).map((t) => mirrorSource(t, (k) => done.has(k), v.mtime(t.path), (k) => titles.get(k) ?? null))
     const now = Date.now()
-    const plan = planMirror({ tasks, items, base: vs.base, now, pendingGone: vs.pendingGone, noteUrl, remindAll: all, today: this.deps.today() })
+    const plan = planMirror({ tasks, items, base: vs.base, now, pendingGone: vs.pendingGone, noteUrl, remindAll: all, today: this.deps.today(), goneAfter: this.deps.goneAfter })
 
     // 1. 写回库里那一行；真加上了 🆔 的，马上再同步一遍把它们建过去（没加上的，比如只读的那篇，不再转圈）
     const { failed, undos, assigned } = await this.writeBack(plan.writeBack)
@@ -455,6 +486,42 @@ export class RemMirror {
 
     // 5. 谁来响
     this.setMirrored(new Set(Object.keys(vs.base)))
+
+    // 6. 别的列表里新加的，数一下
+    this.unclaimedN = (await this.unclaimed()).length
+  }
+
+  /** 别的列表里新加、还没收入的（第一次同步以后新建的、没做完的、收入时没看过的） */
+  async unclaimed(): Promise<RemUnclaimed[]> {
+    if (!this.active()) return []
+    const vs = this.vs()
+    const { items } = await this.helper.request<{ items: (Record<string, unknown> & { list?: string; listTitle?: string })[] }>('recent', { exclude: this.rem().listId, since: vs.since ?? Date.now() })
+    const seen = new Set(vs.seen ?? [])
+    const fresh = items.filter((x) => !seen.has(String(x.rid)))
+    // 列表名前面画那个列表自己的颜色（和日历左栏的圆点一样）
+    const color = new Map(fresh.length ? (await this.helper.request<{ lists: HelperList[] }>('lists')).lists.map((l) => [l.id, l.color ?? null] as const) : [])
+    return fresh.map((x) => ({ rid: String(x.rid), title: str(x.title) ?? '', list: str(x.listTitle) ?? '', color: color.get(String(x.list)) ?? null, due: str(x.due) }))
+  }
+
+  /** 收入：选了的移到同步的那个列表（下一次同步就写进收件箱），看过没选的以后不再算 */
+  async collect(rids: string[], shown: string[]): Promise<{ ok: boolean; n: number }> {
+    if (!this.active()) return { ok: false, n: 0 }
+    const vs = this.vs()
+    vs.seen = [...new Set([...(vs.seen ?? []), ...shown.filter((r) => !rids.includes(r))])]
+    this.persist()
+    let n = 0
+    if (rids.length) n = (await this.helper.request<{ moved: number }>('move', { rids, list: this.rem().listId })).moved
+    await this.sync()
+    return { ok: true, n }
+  }
+
+  /** 「由本机同步」变了：开了就连、同步；关了停下（提醒事项里的不删，另一台接着同步） */
+  ownerChanged() {
+    if (this.deps.mine()) void this.boot()
+    else {
+      this.setMirrored(new Set())
+      this.emit()
+    }
   }
 
   /**
@@ -471,16 +538,10 @@ export class RemMirror {
     const ids = new Map<string, string>()
     const write: RemItem[] = []
     for (const r of fresh) {
-      let id = claimId(r)
-      const hit = have.get(id)
-      if (hit && hit.title === claimTitle(r)) {
-        ids.set(r.rid, id)
-        continue
-      }
-      // 撞上了库里别的待办的 🆔（极少）：换一个随机的
-      if (hit) id = makeId(Math.random)
+      // 🆔 照外部编号算（几台设备一样，不看标题：Siri 加完马上改名，两台读到的标题不一样，也是同一个）；库里已经有了（另一台写的）只补链接
+      const id = claimId(r)
       ids.set(r.rid, id)
-      write.push(r)
+      if (!have.has(id)) write.push(r)
     }
     if (write.length) {
       try {
@@ -509,7 +570,7 @@ export class RemMirror {
       const id = ids.get(r.rid)!
       const t = snap.tasks.find((x) => x.id === id && !x.dupOf)
       if (!t) continue
-      const c = claimPatch(r, mirrorSource(t, (k) => done.has(k), v.mtime(t.path)), noteUrl, now, all)
+      const c = claimPatch(r, mirrorSource(t, (k) => done.has(k), v.mtime(t.path), (k) => snap.tasks.find((x) => x.key === k)?.title ?? null), noteUrl, now, all)
       update.push({ rid: r.rid, fields: c.patch })
       bases.push([id, c.base])
     }
@@ -553,6 +614,28 @@ export class RemMirror {
     const v = this.vault!
     const groups = new Map<string, WriteBack[]>()
     for (const w of wbs) {
+      if (w.op === 'trash') {
+        // 提醒事项里删了（隔一分钟两次都不在）：那一行进「最近删除」，每条单独一次（提示条上的撤销只撤这一条）
+        try {
+          // 按编号和标题认那一行（两台设备同时认领留下的两行同一个编号，删的是标题对得上的那行）
+          const ls = ((await v.current(w.path))?.text ?? '').split('\n').map((l) => l.replace(/\r$/, ''))
+          const hit = (l: string | undefined) => !!l && parseTaskLine(l)?.id === w.id && parseTaskLine(l)?.title === w.title
+          const line = hit(ls[w.line]) ? w.line : ls.findIndex(hit)
+          if (line < 0) {
+            failed.add(w.id)
+            continue
+          }
+          const raw = ls[line]!
+          const r = await trashItems(v, [{ path: w.path, line, raw }], { device: this.deps.device, by: 'reminders', now: clockNow() }, '画布今日：' + say(w))
+          if (r.undo) undos.set(w.id, r.undo)
+          if (r.missing.length) failed.add(w.id)
+        } catch (e) {
+          failed.add(w.id)
+          if (e instanceof ReadOnlyError) this.readonly(w.path)
+          else console.error('写回库里没成', e)
+        }
+        continue
+      }
       const k = w.op === 'unremind' ? `${w.path}\n${w.id}` : `${w.path}\n`
       const g = groups.get(k)
       if (g) g.push(w)
@@ -560,7 +643,7 @@ export class RemMirror {
     }
     for (const list of groups.values()) {
       const path = list[0]!.path
-      const ids = list.flatMap((w) => ('id' in w ? [w.id] : []))
+      const ids = list.flatMap((w) => ('id' in w && w.id ? [w.id] : []))
       try {
         let gone = false
         const r = await v.change([path], '画布今日：' + list.map(say).join('；'), (now) => {
@@ -570,7 +653,7 @@ export class RemMirror {
             return null
           }
           const out = applyWriteBacks(text, list, this.deps.today(), () => makeId(Math.random))
-          for (const w of out.missing) if ('id' in w) failed.add(w.id)
+          for (const w of out.missing) if ('id' in w && w.id) failed.add(w.id)
           return out.text === text ? null : { out: new Map([[path, out.text]]), result: true }
         })
         if (gone) ids.forEach((id) => failed.add(id))

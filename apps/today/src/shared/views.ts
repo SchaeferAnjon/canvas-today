@@ -3,7 +3,7 @@
  * 一条「没做完」= 没勾、没取消；子任务（挂在别的待办下面的）不单独列，除非它自己写了日子。
  */
 import type { CalItem } from '@cn/calendar'
-import { byDoneDate, type Prio, diffDays, doneDays, foldersInOrder, isTodoNotePath, type ISODate, notesInOrder, stillListed } from '@cn/tasks'
+import { byDoneDate, byPlace, comparePath, type Prio, diffDays, doneDays, foldersInOrder, isTodoNotePath, type ISODate, notesInOrder, stillListed } from '@cn/tasks'
 import type { NoteView, Snapshot, TaskView } from './api'
 import { INBOX_NOTE } from './brand'
 import { isoPlus } from './when'
@@ -17,7 +17,7 @@ export const open = (t: TaskView) => !t.done && !t.cancelled
 export const listed = (t: Pick<TaskView, 'parent' | 'date' | 'dupOf'>) => (t.parent === null || t.date !== null) && !t.dupOf
 
 /** all：全部没做完的（含没写日子的），按文件夹、笔记分；done：已完成，按完成那天倒着（和画布笔记左栏「待办」格的「全部」「已完成」同一份规则，@cn/tasks lists.ts） */
-export type Nav = 'inbox' | 'today' | 'tomorrow' | 'week' | 'all' | 'done' | `list:${string}`
+export type Nav = 'inbox' | 'today' | 'tomorrow' | 'week' | 'all' | 'done' | 'trash' | `list:${string}`
 
 export interface Group {
   name: string
@@ -49,8 +49,7 @@ const catRank = (folder: string) => {
 }
 export const INBOX_FOLDER = INBOX_NOTE.slice(0, INBOX_NOTE.lastIndexOf('/'))
 
-const byTime = (a: TaskView, b: TaskView) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.path.localeCompare(b.path) || a.line - b.line
-const byPlace = (a: TaskView, b: TaskView) => a.path.localeCompare(b.path) || a.line - b.line
+const byTime = (a: TaskView, b: TaskView) => (a.time ?? '99').localeCompare(b.time ?? '99') || byPlace(a, b)
 
 export const cntToday = (ts: readonly TaskView[], today: ISODate) => ts.filter((t) => open(t) && listed(t) && t.date !== null && t.date <= today).length
 export const cntInbox = (ts: readonly TaskView[]) => ts.filter((t) => open(t) && t.path === INBOX_NOTE && t.parent === null && !t.date).length
@@ -65,7 +64,7 @@ export const cntNote = (ts: readonly TaskView[], path: string) => ts.filter((t) 
 export function notesWithTodo(s: Snapshot, keep?: string): NoteView[] {
   // 只有抄过来的那几份没做完的（滴答同步抄进日记的）不算：不然左栏是几十篇日记
   const has = new Set(s.tasks.filter((t) => open(t) && !t.dupOf && t.path !== INBOX_NOTE).map((t) => t.path))
-  return s.notes.filter((n) => has.has(n.path) || n.path === keep).sort((a, b) => b.mtimeMs - a.mtimeMs || a.path.localeCompare(b.path))
+  return s.notes.filter((n) => has.has(n.path) || n.path === keep).sort((a, b) => b.mtimeMs - a.mtimeMs || comparePath(a.path, b.path))
 }
 
 /** 今天勾掉的（菜单栏小窗里划掉留在下面、点了能改回；主窗口的「今天」里不再列，勾掉就进「已完成」） */

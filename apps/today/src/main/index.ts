@@ -2,9 +2,8 @@
  * 画布今日的主进程：打开和画布笔记同一个库、建索引、改库里那一行、提交、到点提醒、菜单栏、canvas-today:// 链接、检查更新。
  */
 import type { Material } from '@cn/ai-chat/materials'
-import { isFeedsUrl } from '../shared/feeds-link'
-import { app, BrowserWindow, dialog, ipcMain, autoUpdater as nativeUpdater, nativeImage, nativeTheme, session, shell, systemPreferences } from 'electron'
-import { execFileSync } from 'node:child_process'
+import { isFeedsUrl } from '@cn/tasks-vault/feeds-link'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, autoUpdater as nativeUpdater, nativeImage, nativeTheme, session, shell, systemPreferences } from 'electron'
 import { existsSync, mkdirSync, statSync } from 'node:fs'
 import { hostname, homedir, userInfo } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -13,7 +12,9 @@ import { Updater } from '../../../notes/src/main/updater'
 import { activeSkin, skinOf } from '../../../notes/src/shared/appearance'
 import { ThemeStore } from '../../../notes/src/main/themes'
 import { themeInfo } from '../../../notes/src/shared/vscode-theme'
-import { deviceDir, lineAt, minutesOf, splitLines } from '@cn/tasks'
+import { lineAt, minutesOf, occurrences, splitLines } from '@cn/tasks'
+import type { CalEvent } from '@cn/calendar'
+import { randomUUID } from 'node:crypto'
 import type { AddCtx, AiSettingsView, AiSlot, AppState, LookState, EditReq, FocusOp, FocusTask, GitInfo, HabitOp, TaskView } from '../shared/api'
 import type { Busy, SchedCandidate } from '../shared/ai-plan'
 import type { CloseItem } from '../shared/plan'
@@ -26,13 +27,14 @@ import type { TodaySettings } from '../shared/settings'
 import { findAgain, listed, open } from '../shared/views'
 import { isoOf, isoPlus, localNowOf, localStamp, whenLabel } from '../shared/when'
 import { clockOffset, now, onClock } from './clock'
-import { Committer } from './commit'
 import { aiLabel, aiPick, aiSchedule, aiSplit, aiWhen, BorrowNeeded, warmUp } from './ai'
 import { borrowFromNotes, dropTodayKey, initKeys, needBorrow, notesHasKey, todayKeyTail } from './ai-keys'
 import { API_IDS, isApi } from '@cn/ai-engines/shared'
 import { calPrefsPath } from './cal-hidden'
 import { CalendarLink } from './calendar'
-import { addSubtasks, addTask, applyEdit, applyPlan, ensureTaskId, newList, setTimes } from './edits'
+import { addSubtasks, addTask, applyEdit, applyPlan, Committer, ensureTaskId, habitEdit, listTrash, newList, pruneMine, restoreTrash, setTimes, TaskVault } from '@cn/tasks-vault'
+import { CalSync } from './cal-sync'
+import { SyncOwner } from './sync-owner'
 import { saveShots } from './quick-attach'
 import { TodayChats } from './ai-chat'
 import { TodayAgent } from './ai-agent'
@@ -46,7 +48,6 @@ import { checkMaterials, imageNames, withMaterials } from '@cn/ai-chat/materials
 import { PASTED_PICK_EXTS, type PastedImages, stopProbes } from '@cn/ai-engines'
 import { ENGINE_LABEL, normalizePick, pickLabel } from '@cn/ai-engines/shared'
 import { FocusTimer } from './focus'
-import { habitEdit } from './habits'
 import { appMenu, attachEditMenu, calMenu, habitMenu, taskMenu } from './menu'
 import { RollingLog, shareLog } from '../../../notes/src/main/crash-log'
 import { logIpcErrors, revealLogs, setupCrashLog, watchWindow } from '../../../notes/src/main/crash-watch'
@@ -64,9 +65,15 @@ import { QuickPanel } from './quick'
 import type { QuickAddResult, QuickItem } from '../shared/api'
 import { pathTitle } from '../shared/quick'
 import { cntToday } from '../shared/views'
-import { TaskVault } from './vault'
-import { RECYCLE_DIR, sweepTemps } from '@cn/atomic'
+import { RECYCLE_DIR, setLockDir, sweepTemps } from '@cn/atomic'
 import { capQuitWait, disableSlowFeatures, flushSessions, skipWindowRestore } from '@cn/quit-fast'
+import { configEnv } from '@cn/agent-access/install'
+import { accessSettings, foundOf, localBinOnPath, registerAccessIpc } from '@cn/agent-access/settings'
+import { accessDir } from '@cn/agent-access/store'
+import type { McpLaunch } from '@cn/agent-access/types'
+import { deviceName } from '@cn/tasks-vault/agent/local'
+import { findCli, loadShellPath } from '@cn/ai-engines'
+import { AgentLink } from './agent'
 
 app.setPath('userData', process.env.CT_USER_DATA || join(app.getPath('appData'), BRAND.userDataDir))
 app.setName(BRAND.name)
@@ -91,6 +98,8 @@ skipWindowRestore(systemPreferences)
 
 const preload = () => join(__dirname, '../preload/index.js')
 const notesDir = notesDataDir(homedir())
+// 写文件的短锁和画布笔记、命令 canvas-today 放同一处：画布笔记的设置目录 locks/（task-d0gjb）；测试没有画布笔记设置目录时放自己的
+setLockDir(process.env.CN_LOCK_DIR || join(notesDir ?? app.getPath('userData'), 'locks'))
 /** 导入的 VS Code 主题：和画布笔记同一个文件夹（main/settings.ts themesDir） */
 const themes = new ThemeStore(themesDir(notesDir, app.getPath('userData')))
 const userSkins = () => themes.list().map(themeInfo)
@@ -116,6 +125,11 @@ let updater: Updater | null = null
 let focus: FocusTimer | null = null
 /** 系统日历（只读，main/calendar.ts）：和提醒事项共用一个小助手 */
 let calendar: CalendarLink | null = null
+/** 给 AI Agent 用的接口：听 today.sock（main/agent.ts） */
+let agent: AgentLink | null = null
+let calSync: CalSync | null = null
+let owner: SyncOwner | null = null
+let ownerTimer: NodeJS.Timeout | null = null
 /** 检查更新建好了（发布包要先加载 electron-updater）；界面来问之前先等它 */
 let updaterReady: Promise<void> = Promise.resolve()
 let quitting = false
@@ -146,16 +160,14 @@ function sysLang(): Lang {
   return l.startsWith('zh') ? 'zh' : 'en'
 }
 
-/** 设备名（提醒记录按设备分文件）：电脑名，测试用 CT_DEVICE */
-function device(): string {
-  if (process.env.CT_DEVICE) return deviceDir(process.env.CT_DEVICE)
-  try {
-    return deviceDir(execFileSync('scutil', ['--get', 'ComputerName'], { encoding: 'utf8', timeout: 2000 }).trim())
-  } catch {
-    return deviceDir(hostname().replace(/\.local$/, ''))
-  }
-}
-const DEVICE = device()
+/** 设备名（提醒记录按设备分文件）：电脑名，测试用 CT_DEVICE；命令 canvas-today 自己读写时同一份（@cn/tasks-vault/agent/local） */
+const DEVICE = deviceName(process.env)
+
+/**
+ * 在后台打开（规格第 13 节）：登录时打开（设置 › 日历和提醒事项「登录时打开」）、命令 canvas-today 和 MCP 小程序拉起来时（--background）
+ * 不建窗口，只留菜单栏图标；之后点菜单栏、程序坞、通知、链接时照常建
+ */
+const BACKGROUND = process.argv.includes('--background') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin)
 
 /** 所有窗口（主窗口、菜单栏小窗）都要知道的 */
 function broadcast(channel: string, ...args: unknown[]) {
@@ -266,14 +278,19 @@ async function openVault(dir: string): Promise<void> {
   v.onChange = () => {
     pushSnapshot()
     mirror?.soon()
+    calSync?.soon()
   }
   v.onWrote = (paths, msg) => committer?.add(paths, msg)
   v.onLogs = () => void reminders?.loadEvents().then(() => reminders?.soon())
   v.onFocusLogs = () => void focus?.load()
   v.watch()
   family?.watch(root)
+  // 由哪台 Mac 同步提醒事项和日历（库里 .canvas-tasks/同步.json）：先读，不是本机的不连接
+  await owner?.load(v)
   // 先认出哪些镜像着（索引里 ringBy: 'reminders'），本机通知再开始排：重开软件时不把提醒事项已经响过的再补响一次
   mirror?.setVault(v)
+  calSync?.setVault(v)
+  void pruneMine(v, DEVICE, today()).catch((e) => console.error('整理最近删除没成', e))
   reminders = new Reminders(v, DEVICE, {
     // 抄了好几遍的同一条只响显示的那一份
     tasks: () => vault?.snapshot().tasks.filter((t) => !t.dupOf) ?? [],
@@ -365,6 +382,8 @@ function createWindow() {
 
 /** 打开主窗口（菜单栏小窗、通知、链接点过来）；sel 是要选中的那一条 */
 function showMain(sel?: { id?: string; key?: string }) {
+  // 在后台打开时藏了程序坞图标：有窗口了再出来
+  if (!win && !E2E) void app.dock?.show()
   if (!win) createWindow()
   if (sel) {
     if (rendererReady) win!.webContents.send('ct:openTask', sel)
@@ -659,6 +678,7 @@ function registerIpc() {
       void mirror?.sync()
     }
     if (s.mcLead !== before.mcLead) void mc?.check()
+    if (s.openAtLogin !== before.openAtLogin) applyLoginItem(s.openAtLogin)
     return pushLook(s)
   })
   // 导入 VS Code 主题（同画布笔记 themes:import）：存进和画布笔记同一个文件夹，导进来就用上（跟系统时按浅深换白天或夜里那套）
@@ -1181,6 +1201,36 @@ function registerIpc() {
   ipcMain.handle('ct:remDismissBanner', () => mirror!.dismissBanner())
   ipcMain.handle('ct:remOpenPrivacy', () => mirror!.openPrivacy())
   ipcMain.handle('ct:remOpenICloud', () => mirror!.openICloud())
+  ipcMain.handle('ct:remUnclaimed', () => mirror!.unclaimed())
+  ipcMain.handle('ct:remCollect', async (_e, rids: unknown, shown: unknown) => {
+    const list = (v: unknown) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]) : null)
+    const r = list(rids)
+    if (!r) throw new Error('收入的参数不对')
+    return mirror!.collect(r, list(shown) ?? r)
+  })
+  ipcMain.handle('ct:ownerState', () => owner!.state())
+  ipcMain.handle('ct:setOwner', async (_e, on: unknown) => {
+    if (typeof on !== 'boolean') throw new Error('由本机同步的参数不对')
+    needVault()
+    const s = await owner!.set(on)
+    mirror?.ownerChanged()
+    if (on && vault) calSync?.setVault(vault)
+    void calendar?.refreshState()
+    broadcast('ct:owner', s)
+    return s
+  })
+  ipcMain.handle('ct:trashList', async () => {
+    const v = needVault()
+    return (await listTrash(v, today())).map((e) => ({ key: e.key, title: e.title, kind: e.kind, path: e.path, at: e.at, by: e.by, ...(e.who ? { who: e.who } : {}), device: e.device, line: e.line, lines: e.lines.length }))
+  })
+  ipcMain.handle('ct:trashRestore', async (_e, key: unknown) => {
+    if (typeof key !== 'string') throw new Error('放回的参数不对')
+    const v = needVault()
+    // ui-text-keep：提交说明（Git 历史）
+    const r = await restoreTrash(v, key, { device: DEVICE, now: now(), today: today() }, (e) => `画布今日：从最近删除放回「${e.title}」`)
+    if (!r) return { ok: false }
+    return { ok: true, ...(r.undo ? { undo: r.undo } : {}), path: r.entry.path, line: r.line }
+  })
 
   // ---------- 系统日历（只读） ----------
   const day = (v: unknown) => {
@@ -1192,6 +1242,11 @@ function registerIpc() {
   ipcMain.handle('ct:calShow', (_e, on: unknown) => {
     if (typeof on !== 'boolean') throw new Error('日历开关的参数不对')
     return calendar!.setShow(on)
+  })
+  ipcMain.handle('ct:calSync', async (_e, on: unknown) => {
+    if (typeof on !== 'boolean') throw new Error('同步到日历的参数不对')
+    await calSync!.setOn(on)
+    return calendar!.state()
   })
   ipcMain.handle('ct:calEvents', (_e, from: unknown, to: unknown) => calendar!.events(day(from), day(to)))
   ipcMain.handle('ct:calOpenPrivacy', () => calendar!.openPrivacy())
@@ -1256,9 +1311,54 @@ function registerPlanIpc() {
   })
 }
 
+/** 这台 Mac 的编号（同步.json 认它）：第一次打开时随机生成、记进设置 */
+function deviceId(): string {
+  const had = settings.read().deviceId
+  if (had) return had
+  const id = randomUUID()
+  settings.set({ deviceId: id })
+  return id
+}
+
+/** 库里的日程行在 from…to 里的每一次，画在日历里（id 带 note: 前缀，拖不动也不说「只读」） */
+function noteEvents(from: string, to: string, color: string): CalEvent[] {
+  if (!vault) return []
+  const title = calSync?.state().calendar?.title ?? (lang() === 'zh' ? '画布今日' : 'Canvas Today')
+  return vault.events().flatMap((e) =>
+    occurrences(e.ev, from, to).map((o) => ({ id: `note:${e.path}#${e.line}@${o.date}`, title: e.ev.title, calendar: title, color, allDay: o.allDay, start: o.start, end: o.end, editable: true })),
+  )
+}
+
+/** 同步.json 可能被别的 Mac 改了（Git 拉下来）：重读，变了就让提醒事项、日历跟着开停 */
+async function recheckOwner() {
+  if (!vault || !owner) return
+  if (await owner.load(vault)) {
+    mirror?.ownerChanged()
+    if (owner.mine()) calSync?.setVault(vault)
+    broadcast('ct:owner', owner.state())
+    void calendar?.refreshState()
+  }
+}
+
 /** 提醒事项小助手和镜像：测试模式里小助手一律带 --memory（假提醒事项），globalThis.ctRem 让测试像人一样在提醒事项里改 */
 function setupMirror() {
   const helper = new RemHelper(helperCommand(process.env, { e2e: E2E, packaged: app.isPackaged, execPath: process.execPath, here: __dirname }))
+  owner = new SyncOwner({ device: DEVICE, deviceId: deviceId() })
+  ownerTimer = setInterval(() => void recheckOwner(), 30_000)
+  calSync = new CalSync(helper, join(app.getPath('userData'), 'calendar-sync.json'), {
+    on: () => settings.read().calendar.sync === true,
+    save: (on) => void settings.set({ calendar: { ...settings.read().calendar, sync: on } }),
+    allowed: () => calendar?.allowed() ?? false,
+    ask: () => calendar?.ask() ?? Promise.resolve(false),
+    mine: () => owner?.mine() ?? true,
+    lang,
+    today,
+    device: DEVICE,
+    notice: (n) => broadcast('ct:notice', n),
+    state: () => void calendar?.refreshState(),
+    changed: () => broadcast('ct:calChanged'),
+    ...(E2E && process.env.CT_GONE_MS ? { goneAfter: Number(process.env.CT_GONE_MS) } : {}),
+  })
   calendar = new CalendarLink(helper, {
     settings: () => settings.read(),
     save: (calendar) => void settings.set({ calendar }),
@@ -1281,6 +1381,8 @@ function setupMirror() {
       const s = await mirror!.connect(true)
       return s.connected && s.active ? { mirrored: s.mirrored, list: s.list?.title ?? '' } : null
     },
+    sync: () => calSync!.state(),
+    noteEvents,
   })
   mirror = new RemMirror(helper, join(app.getPath('userData'), 'reminders-mirror.json'), {
     settings: () => settings.read(),
@@ -1290,15 +1392,99 @@ function setupMirror() {
     mirroredChanged: pushSnapshot,
     notice: (n) => broadcast('ct:notice', n),
     state: (s) => broadcast('ct:rem', s),
+    device: DEVICE,
+    mine: () => owner?.mine() ?? true,
+    claim: async () => {
+      await owner?.claimIfFree()
+    },
     openExternal: (url) => shell.openExternal(url),
     flush: () => committer?.flush() ?? Promise.resolve(),
+    ...(E2E && process.env.CT_GONE_MS ? { goneAfter: Number(process.env.CT_GONE_MS) } : {}),
   })
   if (E2E && helper.memory)
     (globalThis as unknown as { ctRem: unknown }).ctRem = {
       external: (p: Record<string, unknown>) => helper.request('test.external', p),
       set: (p: Record<string, unknown>) => helper.request('test.set', p),
       dump: () => helper.request('test.dump'),
+      /** 马上同步一次日历（不等 300 毫秒的合并） */
+      calSync: () => calSync?.sync(),
+      /** 别的 Mac 改了同步.json（Git 拉下来）以后重读 */
+      recheckOwner: () => recheckOwner(),
     }
+}
+
+// ---------- 给 AI Agent 用的接口（task-4wcw1） ----------
+
+/** 登录时打开：只有发布包写进系统的登录项（开发版别把 Electron 本体加进去，测试模式不碰用户的登录项）；设置里的开关记在 settings.json */
+function applyLoginItem(on: boolean) {
+  if (!app.isPackaged || E2E) return
+  app.setLoginItemSettings({ openAtLogin: on })
+}
+
+/** 画布笔记的 canvas-notes-mcp 在哪：设置 › 对外接口给各家 AI 装上时写进它们的配置；没装画布笔记时这几行装不了 */
+function notesMcpLaunch(): McpLaunch | null {
+  if (process.env.CT_NOTES_MCP) return { command: process.env.CT_NOTES_MCP, args: [], env: {} }
+  if (E2E) return null
+  for (const d of ['/Applications', join(homedir(), 'Applications')]) {
+    const p = join(d, 'Canvas Notes.app', 'Contents', 'Resources', 'bin', 'canvas-notes-mcp')
+    if (existsSync(p)) return { command: p, args: [], env: {} }
+  }
+  return null
+}
+
+/** 本软件带的那份 canvas-today（Resources/bin；开发时没有，测试用 CT_CLI_SOURCE 指一份） */
+const cliSource = (): string | null => (app.isPackaged ? join(process.resourcesPath, 'bin', 'canvas-today') : process.env.CT_CLI_SOURCE || null)
+
+async function setupAgent() {
+  const access = () => accessDir(notesDir, app.getPath('userData'))
+  agent = new AgentLink({
+    userData: app.getPath('userData'),
+    access,
+    lang,
+    now: () => new Date(now()),
+    version: PKG.version,
+    device: DEVICE,
+    vault: () => vault,
+    committer: () => committer,
+    rem: () => mirror?.state() ?? null,
+    remSync: () => mirror?.sync() ?? Promise.resolve(),
+    cal: () => calendar?.state() ?? null,
+    calSync: () => calSync?.state() ?? null,
+    calSyncNow: () => calSync?.sync() ?? Promise.resolve(),
+    owner: () => owner?.state() ?? null,
+    calEvents: (from, to) => calendar?.events(from, to) ?? Promise.resolve([]),
+    hasWindow: () => !!win && rendererReady,
+    showMain: () => showMain(),
+    send: (ch, ...a) => win?.webContents.send(ch, ...a),
+    called: (c) => broadcast('mcp:called', c),
+  })
+  ipcMain.handle('ct:agentPending', () => agent?.pending() ?? [])
+  ipcMain.handle('ct:agentAnswer', (_e, id: unknown, yes: unknown) => {
+    if (typeof id !== 'number' || typeof yes !== 'boolean') throw new Error('询问的回答不对')
+    agent?.answer(id, yes)
+  })
+  try {
+    await agent.start()
+  } catch (e) {
+    console.error('today.sock 没听成，命令 canvas-today 会自己读写', e)
+  }
+  // 设置 › 对外接口：和画布笔记同一页、同一份 mcp.json（@cn/agent-access/settings）
+  let shellDirs: string[] | null = null
+  void loadShellPath().then((d) => (shellDirs = d))
+  const copy = (text: string, what: string) => {
+    if (E2E) (globalThis as unknown as { cnScreen?: string[] }).cnScreen?.push(what)
+    else clipboard.writeText(text)
+  }
+  const s = accessSettings({
+    dir: access(),
+    env: () => configEnv(),
+    launch: notesMcpLaunch,
+    found: foundOf({ findCli: (id) => findCli(id), family: async () => (await family!.installed()) ?? {}, home: homedir(), homeOnly: process.env.CN_CLI_HOME_ONLY === '1' }),
+    cliSource,
+    onPath: () => localBinOnPath(shellDirs, homedir()),
+    copy: (text, id) => copy(text, `拷贝配置 ${id}`),
+  })
+  registerAccessIpc(ipcMain, s, (text) => copy(text, `拷贝 ${text}`))
 }
 
 const menuHandlers = {
@@ -1355,6 +1541,8 @@ async function installUpdate(): Promise<boolean> {
   if (updater?.status().phase !== 'ready') return false
   reminders?.stop()
   mirror?.stop()
+  calSync?.stop()
+  if (ownerTimer) clearInterval(ownerTimer)
   await Promise.race([committer?.flush(), new Promise((r) => setTimeout(r, 5000))]).catch((e) => console.error('更新前提交失败', e))
   vault?.close()
   quitting = true
@@ -1431,8 +1619,11 @@ app.whenReady().then(async () => {
   updaterReady = setupUpdater()
   const dir = vaultDir()
   if (dir) await openVault(dir)
-  createWindow()
-  void calendar?.refresh()
+  if (!BACKGROUND) createWindow()
+  else if (!E2E && settings.read().tray) app.dock?.hide()
+  await setupAgent()
+  // 日历的授权问过以后，「同步到日历」开着的开始同步
+  void calendar?.refresh().then(() => vault && calSync?.setVault(vault))
   mc.start()
   void warmUp()
   menuBar.set(settings.read().tray)
@@ -1479,7 +1670,10 @@ app.on('before-quit', (e) => {
   e.preventDefault()
   reminders?.stop()
   mirror?.stop()
+  calSync?.stop()
+  if (ownerTimer) clearInterval(ownerTimer)
   mc?.stop()
+  void agent?.stop()
   vault?.close()
   // 退出前把排着的提交掉，最多等 5 秒；再把网页存储和 cookie 写盘：收尾时网络进程、主进程可能被直接结束（packages/quit-fast）
   void Promise.race([committer.flush(), new Promise((r) => setTimeout(r, 5000))])

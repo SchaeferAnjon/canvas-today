@@ -4,13 +4,9 @@
  * 再按 🆔 找；都找不到就不改，告诉界面「这一行刚被别处改了」。
  * 抄了好几遍的同一条（索引里 dupOf / dups）：勾掉、改日子钟点、改名、删掉写到每一份上（一次改动、一个撤销），别的只改点的那一份。
  */
-import { insertBelow } from './quick-attach'
-import { addSubtask, appendTask, completeTask, type CopyEdit, copiesOf, editCopy, editLine, type ISODate, isISODate, lineAt, makeId, minutesText, moveBlock, newTaskLine, normTime, parseQuick, parseRemind, parseRepeat, parseTaskLine, removeBlock, setCancelled, setDate, setDone, setDuration, setId, setPrio, setRemind, setRepeat, setTime, setTitle, setWhen, splitLines, type When } from '@cn/tasks'
-import type { AddCtx, AddResult, EditReq, EditResult, Snapshot } from '../shared/api'
-import type { PlanChange } from '../shared/ai-chat'
-import { INBOX_NOTE } from '../shared/brand'
-import { notesFor } from '../shared/quick'
-import { isoPlus } from '../shared/when'
+import { addDays, addSubtask, appendTask, completeTask, type CopyEdit, copiesOf, editCopy, editLine, type ISODate, isISODate, lineAt, makeId, minutesText, moveBlock, newTaskLine, normTime, parseQuick, parseRemind, parseRepeat, parseTaskLine, removeBlock, setCancelled, setDate, setDone, setDuration, setId, setPrio, setRemind, setRepeat, setTime, setTitle, setWhen, splitLines, type When } from '@cn/tasks'
+import { INBOX_NOTE, insertBelow, notesFor } from './notes'
+import type { AddCtx, AddResult, EditReq, EditResult, PlanChange, Snapshot } from './types'
 import { ReadOnlyError, type TaskVault } from './vault'
 
 const newId = () => makeId(Math.random)
@@ -321,11 +317,11 @@ function aiWhen(x: unknown, today: ISODate): When | null {
 }
 
 /**
- * 快速加一条：认出日子钟点重复提醒优先级；#清单 对上哪篇就写进哪篇（shared/quick.ts notesFor：笔记名、文件夹名、模糊找），不然进 收件箱/待办.md（这一篇没有就建）；
+ * 快速加一条：认出日子钟点重复提醒优先级；#清单 对上哪篇就写进哪篇（notes.ts notesFor：笔记名、文件夹名、模糊找），不然进 收件箱/待办.md（这一篇没有就建）；
  * when：AI 认出来的（task-pd289）；dest：全局小框里 ⌘↵ 自己换的那篇（索引里有待办的笔记，或收件箱；别的不认）
  */
 /**
- * attach：写进哪篇定下来以后叫一次，交回要挂在这一条下面的几行（全局快速输入框贴的图，main/quick-attach.ts 先把图存进那篇的附件文件夹）
+ * attach：写进哪篇定下来以后叫一次，交回要挂在这一条下面的几行（全局快速输入框贴的图，画布今日 main/quick-attach.ts 先把图存进那篇的附件文件夹）
  */
 export async function addTask(v: TaskVault, text: string, ctx: AddCtx, today: ISODate, snap: Snapshot, when?: unknown, now?: string, dest?: unknown, attach?: (path: string) => Promise<string[]>): Promise<AddResult> {
   const q = parseQuick(text, now ?? today)
@@ -342,7 +338,7 @@ export async function addTask(v: TaskVault, text: string, ctx: AddCtx, today: IS
     else if (!picked || picked === INBOX_NOTE) title = `${title} #${q.list}`.trim()
   }
   if (!title) return { ok: false, reason: 'empty' }
-  const date = q.date ?? (ctx === 'today' ? today : ctx === 'tomorrow' ? isoPlus(today, 1) : null)
+  const date = q.date ?? (ctx === 'today' ? today : ctx === 'tomorrow' ? addDays(today, 1) : null)
   const line = newTaskLine({ title, date, time: q.time, remind: date ? q.remind : null, repeat: q.repeat, prio: q.prio })
   try {
     const below = attach ? await attach(path) : []

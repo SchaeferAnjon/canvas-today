@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { scanTasks } from '@cn/tasks'
-import { insertBelow, saveShots } from '../src/main/quick-attach'
+import { insertBelow } from '@cn/tasks-vault/notes'
+import { saveShots } from '../src/main/quick-attach'
 
 const dirs: string[] = []
 afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })))

@@ -43,6 +43,9 @@ test('勾掉一条：提示在左栏最下面、不压中间，「撤销」真�
     await toast.getByRole('button', { name: '撤销' }).click()
     await expect(toast).toContainText('已撤销')
     await expect.poll(() => run.read('写作/小论文计划.md')).toBe(before)
+    // 像人一样等那一行在界面上回到没勾（盘上先换回去，列表晚一拍）：不等就点到还显示「已完成 · 撤回」的那一行，
+    // 又撤一次同一个编号（已用掉），提示成「这几行之后已被修改」（测试机整套第一个跑、机器忙时必现）
+    await expect(row(page, '读完三篇相关论文')).not.toHaveClass(/\bdone\b/)
 
     // 设置弹窗盖住了左栏：软件的提示和设置的提示一起叠在设置左栏最下面
     await row(page, '读完三篇相关论文').locator('.cb').click()

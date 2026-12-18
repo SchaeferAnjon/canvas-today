@@ -23,7 +23,9 @@ import { CalGuide, onlyCanvasToday } from './cal-guide'
 import { DeleteAsk, ImportDialog } from './ImportDialog'
 import { Palette } from './Palette'
 import { SettingsDialog, type SettingsPage } from './Settings'
-import { getData, nowLocal, nowMs, refreshAi, reloadState, saveSettings, useData, useLang, useToday } from './store'
+import { AgentAskHost } from './agent-ask'
+import { COLLECT_EVENT, getData, nowLocal, nowMs, refreshAi, reloadState, saveSettings, useData, useLang, useToday } from './store'
+import { CollectDialog, TrashPage } from './sync-ui'
 import { dropLines, dropPlace } from '../shared/drop'
 import { Peek } from './peek'
 import { FindBar, type FindPane, paneNow } from './find'
@@ -38,7 +40,7 @@ import { est, type PlanStep, planLists, pushLater } from '../shared/plan'
 
 type Act = 'plan' | 'lists' | 'calendar' | 'quad' | 'focus' | 'habit'
 const ACTS: readonly Act[] = ['plan', 'lists', 'calendar', 'quad', 'focus', 'habit']
-const NAVS: readonly string[] = ['inbox', 'today', 'tomorrow', 'week', 'all', 'done']
+const NAVS: readonly string[] = ['inbox', 'today', 'tomorrow', 'week', 'all', 'done', 'trash']
 
 /**
  * 重开回到上次那一格（对标清单 U7，同画布笔记 cn.leftView、cn.calMode 记在这台设备上）：左图标栏哪一格、清单里哪一页、日历周 / 月。
@@ -143,6 +145,13 @@ function Desk() {
   const [newList, setNewList] = useState<string | null>(null)
   /** 导入提醒事项的弹窗、搬完删原条目前再问一次（要删的那几条） */
   const [imp, setImp] = useState(false)
+  // 「导入新的提醒事项」窗口：日历左栏那一行发 COLLECT_EVENT
+  const [collect, setCollect] = useState(false)
+  useEffect(() => {
+    const h = () => setCollect(true)
+    window.addEventListener(COLLECT_EVENT, h)
+    return () => window.removeEventListener(COLLECT_EVENT, h)
+  }, [])
   const [delAsk, setDelAsk] = useState<string[] | null>(null)
   /** 日历和提醒事项的设置引导（cal-guide.tsx） */
   const [guide, setGuide] = useState(false)
@@ -452,6 +461,7 @@ function Desk() {
           else show(t('failed', r.message ?? ''))
         }
       },
+      say: (msg, sub, undo) => show(msg, sub, undo),
       undo: (id) =>
         void (async () => {
           // 选择器一回改了几次（task-pd289）：「几个编号」用逗号连着，倒着一个个撤
@@ -637,8 +647,8 @@ function Desk() {
       setSelRef(pickSel(x))
       actions.menu(x)
     },
-    // 系统日历的日程拖不动：说一句（原型）
-    readonly: () => show(t('calReadonly'), t('calReadonlySub')),
+    // 系统日历的日程拖不动：说一句（原型）；笔记里的日程行（note:）在笔记里改，不说
+    readonly: (id) => !id.startsWith('note:') && show(t('calReadonly'), t('calReadonlySub')),
     // 拖到日历格子上那个虚线框画多高：写了估时的照估时（排一天）
     minutes: (key) => {
       const x = getData().snap.tasks.find((y) => y.key === key)
@@ -828,6 +838,7 @@ function Desk() {
           {navItem('week', 'layers', t('week'), cntWeek(snap.tasks, today))}
           {navItem('all', 'list-flat', t('all'), cntAll(snap.tasks))}
           {navItem('done', 'pass', t('done'), null)}
+          {navItem('trash', 'trash', t('navTrash'), null)}
           <div className="sec">{t('notesWithTodo')}</div>
           {notes.map((n) => navItem(`list:${n.path}`, 'file', n.title, cntNote(snap.tasks, n.path), `list:${n.path}`, n.folder))}
           {newList !== null && (
@@ -897,6 +908,9 @@ function Desk() {
       />
     )
     tab = { icon: 'rocket', label: t('planDay') }
+  } else if (act === 'lists' && nav === 'trash') {
+    center = <TrashPage today={today} />
+    tab = { icon: 'trash', label: t('navTrash') }
   } else if (act === 'lists') {
     center = <ListView nav={nav} snap={snap} today={today} sel={sel?.key ?? null} flash={flash} />
     tab = nav.startsWith('list:') ? { icon: 'file', label: noteLabel(nav.slice(5)) } : { icon: 'checklist', label: t(nav as 'today' | 'tomorrow' | 'inbox' | 'week' | 'all' | 'done') }
@@ -1183,6 +1197,7 @@ function Desk() {
           }}
         />
       )}
+      {collect && <CollectDialog today={today} onClose={() => setCollect(false)} />}
       {imp && (
         <ImportDialog
           onClose={() => setImp(false)}
@@ -1194,6 +1209,7 @@ function Desk() {
         />
       )}
       <Peek />
+      <AgentAskHost />
       {dropTag && (
         <div className="drop-tag" style={{ left: Math.min(dropTag.x, window.innerWidth - 260), top: Math.min(dropTag.y, window.innerHeight - 40) }} data-part="拖进来的小牌">
           <Ic n="add" s={12} />

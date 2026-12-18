@@ -7,7 +7,7 @@ import { searchItems } from '@cn/design/settings-search'
 import { type Key, TABLES } from './i18n'
 import { KEYMAP } from './keymap'
 
-export type SettingsPageId = 'general' | 'plan' | 'look' | 'calrem' | 'ai' | 'vault' | 'family' | 'keys'
+export type SettingsPageId = 'general' | 'plan' | 'look' | 'calrem' | 'ai' | 'access' | 'vault' | 'family' | 'keys'
 
 /** 每一页的名字（侧栏、搜索结果里「页 › 组」的页） */
 export const PAGE_NAME: Record<SettingsPageId, Key> = {
@@ -16,6 +16,7 @@ export const PAGE_NAME: Record<SettingsPageId, Key> = {
   look: 'sLook',
   calrem: 'sCalRem',
   ai: 'sAi',
+  access: 'sAccess',
   vault: 'sVault',
   family: 'sFamily',
   keys: 'sKeys',
@@ -48,12 +49,17 @@ const ITEMS: SettingsItem[] = [
   { id: 'winbg', pg: 'look', grp: null, label: 'sWinBg', kw: '背景 壁纸 图片 渐变 纯色 wallpaper background' },
   { id: 'glass', pg: 'look', grp: null, label: 'sGlass', kw: '透明 半透明 磨砂 玻璃 不透明 面板 glass' },
   // ---------- 日历和提醒事项 ----------
-  { id: 'calGuide', pg: 'calrem', grp: 'sRingGroup', label: 'guideRow', desc: 'guideRowSub', kw: '引导 设置 guide' },
+  { id: 'owner', pg: 'calrem', grp: 'sSyncGroup', label: 'ownerRow', kw: '同步 本机 几台 Mac sync device' },
+  { id: 'openAtLogin', pg: 'calrem', grp: 'sSyncGroup', label: 'sLogin', desc: 'sLoginDesc', kw: '登录 开机 启动 后台 login startup background' },
+  { id: 'mcpOn', pg: 'access', grp: null, label: 'sAccess', desc: 'sAccessDesc', kw: 'MCP 对外接口 Claude Code Codex canvas-today 命令行 CLI Agent 接口 external access' },
   // ui-text-keep：搜索关键词里留旧说法「钟点」，搜它也能找到这一项
   { id: 'remindAll', pg: 'calrem', grp: 'sRingGroup', label: 'sRemindAll', desc: 'sRemindAllDesc', kw: '提醒 通知 到点 钟点 alert notification' },
   { id: 'cal', pg: 'calrem', grp: 'sCalGroup', label: 'calRow', kw: '日历 日程 系统日历 calendar events' },
-  { id: 'rem', pg: 'calrem', grp: 'sRemGroup', label: 'remRow', kw: '提醒事项 镜像 iCloud iPhone reminders' },
+  { id: 'calSync', pg: 'calrem', grp: 'sCalGroup', label: 'calSyncRow', kw: '日历 日程 同步 iCloud calendar sync' },
+  // ui-text-keep：搜索关键词里留旧说法「镜像」，搜它也能找到这一项
+  { id: 'rem', pg: 'calrem', grp: 'sRemGroup', label: 'remRow', kw: '提醒事项 镜像 同步 iCloud iPhone reminders' },
   { id: 'remList', pg: 'calrem', grp: 'sRemGroup', label: 'remListRow', kw: '提醒事项 列表 reminders list' },
+  { id: 'calGuide', pg: 'calrem', grp: 'sRemGroup', label: 'guideRow', desc: 'guideRowSub', kw: 'Siri 引导 设置 默认列表 默认日历 guide' },
   { id: 'remImport', pg: 'calrem', grp: 'sRemGroup', label: 'remImportRow', desc: 'remImportSub', kw: '提醒事项 导入 搬 import reminders' },
   // ---------- AI ----------
   { id: 'aiChat', pg: 'ai', grp: 'sAiFollow', label: 'sAiChatRow', kw: 'AI 对话 右栏 Claude 模型 chat model' },

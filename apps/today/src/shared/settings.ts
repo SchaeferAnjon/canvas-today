@@ -27,9 +27,11 @@ export interface RemSettings {
 
 export const DEFAULT_REM: RemSettings = { connected: false, mirror: true, list: null, listId: null }
 
-/** 系统日历（只读，task-ykkoz）：开着时日历里画系统日历的日程（每台设备各记各的） */
+/** 系统日历（task-ykkoz 只读显示；task-4wcw1 加「同步到日历」）：每台设备各记各的 */
 export interface CalSettings {
   show: boolean
+  /** 日程行同步到 iCloud 的「画布今日」日历（默认关，打开时说明会新建一个日历） */
+  sync?: boolean
 }
 
 /**
@@ -80,7 +82,11 @@ export interface TodaySettings {
    * 不往文件里补 🔔；关了只认写了 🔔 的。每台设备各记各的，iPhone / iPad 在自己的设置里
    */
   remindAll: boolean
+  /** 登录时打开（task-4wcw1，规格第 13 节）：开着时登录 macOS 后在后台打开，不建窗口，只留菜单栏图标；发布包里同时写进系统的登录项 */
+  openAtLogin: boolean
   calendar: CalSettings
+  /** 这台 Mac 的编号（第一次打开时随机生成）：库里 .canvas-tasks/同步.json 写着由哪台同步（main/sync-owner.ts） */
+  deviceId?: string
   plan: PlanSettings
   /** 上课前几分钟问「开字幕吗」（MeetCaption 联动，shared/mc.ts）：0 是开始时，null 是不问；默认 5 */
   mcLead: McLead
@@ -124,6 +130,7 @@ export const DEFAULT_TODAY: TodaySettings = {
   familyFetch: true,
   reminders: DEFAULT_REM,
   remindAll: true,
+  openAtLogin: false,
   calendar: { show: false },
   plan: DEFAULT_PLAN,
   mcLead: DEFAULT_MC_LEAD,
@@ -200,7 +207,9 @@ export function normalizeToday(raw: unknown, sysLang: Lang = 'zh', user: readonl
     ...(typeof r.updateCheckedAt === 'number' && Number.isFinite(r.updateCheckedAt) && r.updateCheckedAt > 0 ? { updateCheckedAt: r.updateCheckedAt } : {}),
     reminders: normalizeRem(r.reminders),
     remindAll: typeof r.remindAll === 'boolean' ? r.remindAll : DEFAULT_TODAY.remindAll,
-    calendar: { show: (r.calendar as { show?: unknown } | undefined)?.show === true },
+    openAtLogin: r.openAtLogin === true,
+    calendar: { show: (r.calendar as { show?: unknown } | undefined)?.show === true, ...((r.calendar as { sync?: unknown } | undefined)?.sync === true ? { sync: true } : {}) },
+    ...(typeof r.deviceId === 'string' && r.deviceId ? { deviceId: r.deviceId } : {}),
     plan: normalizePlan(r.plan),
     mcLead: r.mcLead === null || MC_LEADS.includes(r.mcLead as McLead) ? (r.mcLead as McLead) : DEFAULT_MC_LEAD,
     ...(r.calGuideSeen === true ? { calGuideSeen: true } : {}),

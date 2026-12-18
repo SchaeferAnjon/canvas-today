@@ -293,6 +293,7 @@ Canvas Today 的样子和 Canvas Notes（画布笔记）一样，下面这些文
 - `apps/notes/src/shared/vault-roles.ts`
 - `apps/notes/src/shared/vault-rules.ts`
 - `apps/notes/src/shared/video-api.ts`
+- `apps/notes/src/shared/video-page.ts`
 - `apps/notes/src/shared/video.ts`
 - `apps/notes/src/shared/vscode-theme.ts`
 - `apps/notes/src/shared/web-api.ts`

@@ -7,90 +7,18 @@ import type { ChatInfo, TodayMsg } from './ai-chat'
 import type { AgentMode, OmniState, TodayChatEvent } from './ai-agent'
 import type { Material } from '@cn/ai-chat/materials'
 import type { CloseItem } from './plan'
-import type { FocusRecord, Habit, Prio, RingBy, When, WhenFields } from '@cn/tasks'
+import type { FocusRecord, When } from '@cn/tasks'
 import type { Lang } from './i18n'
 import type { TodayAppearance, TodaySettings } from './settings'
 import type { ThemeFile } from '../../../notes/src/shared/vscode-theme'
 
 /** 检查更新的状态：和画布笔记同一个 Updater（apps/notes/src/main/updater.ts），类型也用它的 */
 export type { UpdateState } from '../../../notes/src/shared/api'
-import type { FeedsSrc } from './feeds-link'
-import type { McClass, McLead, McLive, McProject, McSrc } from './mc'
+import type { McClass, McLead, McLive, McProject } from './mc'
+/** 索引、改动请求和结果的样子：读写核心 @cn/tasks-vault 那一份（命令 canvas-today、MCP 工具也认它） */
+import type { AddCtx, AddResult, EditOp, EditReq, EditResult, HabitOp, HabitResult, HabitView, NoteView, Snapshot, TaskView } from '@cn/tasks-vault/types'
+export type { AddCtx, AddResult, EditOp, EditReq, EditResult, HabitOp, HabitResult, HabitView, NoteView, Snapshot, TaskView }
 import type { UpdateState } from '../../../notes/src/shared/api'
-
-/** 索引里的一条待办（库里某篇笔记的某一行） */
-export interface TaskView {
-  /** 这一份索引里认它的名字：笔记路径#行号（行号变了名字就变，界面按 findAgain 找回来） */
-  key: string
-  /** 🆔：有编号的才有 */
-  id: string | null
-  /** 提醒记录里认它的名字：有 🆔 用 🆔，没有用路径 + 标题 + 日子算的 */
-  rkey: string
-  path: string
-  /** 第几行，从 0 数 */
-  line: number
-  /** 这一行原文（不带换行） */
-  raw: string
-  title: string
-  done: boolean
-  cancelled: boolean
-  /** [/] 做了一半：还算没做完，显示成「进行中」 */
-  doing: boolean
-  date: string | null
-  time: string | null
-  remind: string | null
-  repeat: string | null
-  prio: Prio
-  /** 优先级记号是 ⏬（最低）：prio 是 1，四象限放第 4 格（不重要不紧急）；🔽 放第 3 格 */
-  lowest?: boolean
-  doneDate: string | null
-  /** 估时（分钟）：那一行的「[估时:: 30分钟]」（排一天的时间块多长）；没写是 null */
-  minutes: number | null
-  /**
-   * 抄了好几遍的同一条（滴答同步抄进每天的日记，@cn/tasks dupes.ts）：只显示一份，文件不动。
-   * 不显示的那几份这里是显示的那份的 key；显示的那份是 null，它的 dups 是另外几份的 key
-   */
-  dupOf: string | null
-  dups: string[]
-  /** 上一层待办的 key（子任务才有） */
-  parent: string | null
-  subs: string[]
-  depth: number
-  /** 上面最近的标题（「这周」）和它的级别 */
-  heading: string | null
-  headingLevel: number
-  /** 那个标题在第几行（同名的两节分得开） */
-  headingLine: number | null
-  /** 谁来响：镜像进系统提醒事项了的由提醒事项响（main/mirror.ts），本机不排通知；别的是 app */
-  ringBy: RingBy
-  /** MeetCaption 写进上课记录的（这一行带 ▶ 时间）：来自哪节课、哪一刻（shared/mc.ts）；别的是 null */
-  mc: McSrc | null
-  /** 画布订阅写进来的稍后读（这一行带 canvas-feeds://item/ 链接，shared/feeds-link.ts）；别的没有 */
-  feeds?: FeedsSrc | null
-}
-
-export interface NoteView {
-  path: string
-  /** 文件名（画布笔记里标题就是文件名） */
-  title: string
-  /** 所在文件夹，用「 › 」连起来（课程 › ecp） */
-  folder: string
-  mtimeMs: number
-}
-
-/** 一个习惯（习惯/<名字>.md，@cn/tasks habit.ts） */
-export interface HabitView extends Habit {
-  /** 不是 UTF-8、换行不规整：只读，不打卡 */
-  readOnly: boolean
-}
-
-export interface Snapshot {
-  /** 每改一次加一 */
-  version: number
-  tasks: TaskView[]
-  notes: NoteView[]
-  habits: HabitView[]
-}
 
 export interface VaultInfo {
   path: string
@@ -117,57 +45,6 @@ export interface AppState {
   version: string
   e2e: boolean
 }
-
-export type EditOp =
-  | { op: 'done'; done: boolean }
-  /** 不做了：[-] 加 ❌ 今天（排一天「不做了」） */
-  | { op: 'cancel' }
-  /** 估时（分钟）；null 拿掉 */
-  | { op: 'minutes'; minutes: number | null }
-  | { op: 'date'; date: string | null; time?: string | null }
-  | { op: 'time'; time: string | null }
-  | { op: 'remind'; remind: string | null }
-  | { op: 'repeat'; repeat: string | null }
-  /** 日子、钟点、提醒、重复一起照这样写（定日子和时间的选择器，task-pd289；null 是拿掉那一项） */
-  | { op: 'when'; when: WhenFields }
-  | { op: 'prio'; prio: Prio; lowest?: boolean }
-  | { op: 'title'; title: string }
-  | { op: 'addSub'; title: string }
-  | { op: 'delete' }
-  | { op: 'move'; to: string }
-
-export interface EditReq {
-  path: string
-  line: number
-  /** 界面看到的那一行原文：文件里这一行不是它了，就按原文去找（外面改过），找不到就不改 */
-  raw: string
-  edit: EditOp
-}
-
-export type EditResult =
-  | {
-      ok: true
-      /** 撤销用 */
-      undo: string
-      path: string
-      /** 改完这一条在第几行（从 0 数） */
-      line: number
-      /** 改完这一行的原文 */
-      raw: string
-      /** 重复的那条勾掉后，新加的下一条 */
-      next?: { line: number; date: string }
-      /** 挪进了哪篇 */
-      movedTo?: string
-      /** 抄了好几遍的同一条：另外几份一起改了几份 */
-      copies?: number
-    }
-  | { ok: false; reason: 'gone' | 'readonly' | 'failed'; message?: string }
-
-export type AddCtx = 'today' | 'tomorrow' | 'week' | 'inbox' | { note: string }
-
-export type AddResult =
-  | { ok: true; undo: string; path: string; line: number; raw: string; title: string; date: string | null; time: string | null; created: boolean }
-  | { ok: false; reason: 'empty' | 'failed'; message?: string }
 
 export type UndoResult = { ok: true } | { ok: false; reason: 'changed' | 'gone' | 'failed' }
 
@@ -283,14 +160,6 @@ export type ChatAcceptResult = { ok: true; undo: string; n: number; msgs: TodayM
 
 // ---------- 习惯（习惯/<名字>.md，@cn/tasks habit.ts） ----------
 
-export type HabitOp =
-  | { op: 'check'; path: string; date: string; on: boolean }
-  | { op: 'new'; name: string; rule: string }
-  | { op: 'rule'; path: string; rule: string }
-  | { op: 'delete'; path: string }
-
-export type HabitResult = { ok: true; undo: string; path: string } | { ok: false; reason: 'exists' | 'empty' | 'gone' | 'readonly' | 'failed'; message?: string }
-
 /** 习惯的右键菜单里点了哪一项 */
 export type HabitMenuPick = { kind: 'open' } | { kind: 'rule'; rule: string } | { kind: 'delete' } | null
 
@@ -330,6 +199,8 @@ export interface RemState {
   error: string | null
   /** 顶上那条「没开 iCloud 提醒事项」要出 */
   banner: 'noICloud' | null
+  /** 别的列表里新加、还没收入的几条（「提醒事项中有 N 条未收入」） */
+  unclaimed: number
 }
 
 /** 系统日历（只读，main/calendar.ts）：设置里一节、日历左栏、底栏要知道的 */
@@ -346,6 +217,59 @@ export interface CalState {
   /** hidden：左栏右键「不在这里显示」了（和画布笔记共用一份，task-ov5bb）；它的日程不画、不占时间 */
   calendars: { id: string; title: string; color: string; source: string; hidden: boolean }[]
   error: string | null
+  /** 「同步到日历」（task-4wcw1，main/cal-sync.ts） */
+  sync: CalSyncState
+}
+
+/** 日程行同步到 iCloud 的「画布今日」日历 */
+export interface CalSyncState {
+  /** 设置里开着 */
+  on: boolean
+  /** 真在同步：开着、有日历权限、有 iCloud 日历、由本机同步 */
+  active: boolean
+  calendar: { id: string; title: string } | null
+  /** 「画布今日」日历里几个日程 */
+  count: number
+  /** 没有 iCloud 日历（不建） */
+  noICloud: boolean
+  error: string | null
+}
+
+/** 几台 Mac 打开同一个库时谁来同步提醒事项和日历（库里 .canvas-tasks/同步.json，main/sync-owner.ts） */
+export interface OwnerState {
+  /** 由本机同步 */
+  mine: boolean
+  /** 这台叫什么 */
+  me: string
+  /** 写着由哪台同步（null：谁都不同步，或还没写过） */
+  device: string | null
+}
+
+/** 「最近删除」里的一条（@cn/tasks trash.ts 的 TrashEntry 给界面的那几样） */
+export interface TrashView {
+  key: string
+  title: string
+  kind: 'task' | 'event'
+  path: string
+  /** 「2026-12-18T10:00:00」 */
+  at: string
+  by: 'app' | 'notes' | 'reminders' | 'calendar' | 'agent'
+  who?: string
+  device: string
+  /** 原文那一行 */
+  line: string
+  /** 连子任务一共几行 */
+  lines: number
+}
+
+/** 别的提醒事项列表里新加的（「提醒事项中有 N 条未收入」） */
+export interface RemUnclaimed {
+  rid: string
+  title: string
+  list: string
+  /** 那个列表的颜色（#rrggbb） */
+  color: string | null
+  due: string | null
 }
 
 /** 提醒事项里的一个列表 */
@@ -598,6 +522,18 @@ export interface CtApi {
   remOpenPrivacy(): Promise<void>
   /** 打开系统设置里的 Apple 账户（iCloud 在那里） */
   remOpenICloud(): Promise<void>
+  /** 别的列表里新加的、还没收进来的 */
+  remUnclaimed(): Promise<RemUnclaimed[]>
+  /** 收入选了的几条：移到同步的那个列表，写进收件箱；shown 里没选的以后不再算未收入 */
+  remCollect(rids: string[], shown: string[]): Promise<{ ok: boolean; n: number }>
+  /** 由本机同步提醒事项和日历 */
+  ownerState(): Promise<OwnerState>
+  onOwner(cb: (s: OwnerState) => void): () => void
+  setOwner(on: boolean): Promise<OwnerState>
+  /** 最近删除（30 天，几台设备的合在一起） */
+  trashList(): Promise<TrashView[]>
+  /** 放回原处：回到原来那篇的原处，返回撤销编号 */
+  trashRestore(key: string): Promise<{ ok: boolean; undo?: string; path?: string; line?: number }>
   onNotice(cb: (n: Notice) => void): () => void
 
   // ---------- 系统日历（只读） ----------
@@ -607,6 +543,8 @@ export interface CtApi {
   calConnect(andReminders: boolean): Promise<CalState>
   /** 设置里「显示系统日历的日程」 */
   calShow(on: boolean): Promise<CalState>
+  /** 设置里「同步到日历」 */
+  calSync(on: boolean): Promise<CalState>
   /** 这几天（本地日子，都含）的日程 */
   calEvents(from: string, to: string): Promise<CalEvent[]>
   /** 日历 App 里改了：重读 */
@@ -618,6 +556,12 @@ export interface CtApi {
   calHide(id: string, hide: boolean): Promise<CalState>
   /** 左栏一个日历的右键：不在这里显示 / 在这里显示 · 全部显示（主进程弹系统菜单、点了就改） */
   calMenu(id: string): Promise<CalState>
+  /** AI Agent 要先问用户的（main/agent.ts）：窗口载好时取一次正在等的，之后来一条弹一条；点了回 agentAnswer */
+  agentPending(): Promise<AgentAsk[]>
+  agentAnswer(id: number, yes: boolean): Promise<void>
+  onAgentAsk(cb: (a: AgentAsk) => void): () => void
+  /** 这一条不用问了（点过、120 秒到了、应用要退出） */
+  onAgentAskGone(cb: (id: number) => void): () => void
 
   // ---------- 排一天 ----------
   planState(): Promise<PlanState>
@@ -632,4 +576,12 @@ declare global {
   interface Window {
     ct: CtApi
   }
+}
+
+/** AI Agent 要先问用户的一次（main/agent.ts，原型 img/ask.jpg）：谁、删还是改、每条和它在哪 */
+export interface AgentAsk {
+  id: number
+  who: string
+  action: 'delete' | 'change'
+  items: { title: string; note: string; date?: string | null; sub?: boolean }[]
 }

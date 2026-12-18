@@ -10,7 +10,7 @@ import { type ISODate, weekday } from '@cn/tasks'
 import type { CloseResult, JournalInfo, PlanState } from '../shared/api'
 import { type Lang, wdName } from '../shared/i18n'
 import { closeSection, type CloseItem, journalCandidates, journalHead, journalPath, journalPlace, type JournalPlace, obsidianPattern, putClose } from '../shared/plan'
-import { ReadOnlyError, type TaskVault } from './vault'
+import { ReadOnlyError, type TaskVault } from '@cn/tasks-vault'
 
 export class PlanDayFile {
   constructor(private path: string) {}

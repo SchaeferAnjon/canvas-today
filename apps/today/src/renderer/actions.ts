@@ -42,6 +42,8 @@ export interface Actions {
   menu(t: TaskView): void
   preview(t: TaskView): void
   undo(id: string): void
+  /** 提示条说一句（带撤销编号的有「撤销」） */
+  say(msg: string, sub?: string, undo?: string): void
   /** 习惯：打卡（on）或取消那一天的 */
   habitCheck(h: HabitView, date: string, on: boolean): void
   /** 新建一个习惯；建成了返回 true */

@@ -8,13 +8,19 @@ import Foundation
 ///   request                        要访问提醒事项的权限（第一次系统问一次）
 ///   lists                          所有列表和各有几条、几条已完成
 ///   ensureList {title}             在 iCloud 下找这个列表，没有就建；没开 iCloud 提醒事项时 list 是 null
-///   fetch {list}                   一个列表里的全部（含已完成）
+///   fetch {list}                   一个列表里的全部（含已完成，带重复规则和外部编号）
+///   recent {exclude, since}        别的列表里 since（毫秒）以后新建、没做完的（「未收入」），带 list
 ///   read {lists, completed}        导入用：几个列表，带重复规则
 ///   save {list, create:[{key, fields}], update:[{rid, fields}]}   一批新建、改，一起存；回答 created {key: rid}、missing [rid]
 ///   remove {rids}   move {rids, list}
 ///   calStatus / calRequest         日历的授权（不弹窗）/ 要日历的权限（第一次系统问一次）
 ///   calendars                      系统里的日历（只读）
-///   events {from, to}              这几天（本地日子，都含）的日程，重复的每一次各一条
+///   events {from, to}              这几天（本地日子，都含）的日程，重复的每一次各一条（带 url、attendees）
+///   calEnsure {title}              在 iCloud 下找这个日历，没有就建；没有 iCloud 日历时 calendar 是 null
+///   calItems {calendar, from, to}  同步用：重复的整个系列一条、单改的那一次另一条；日历不在了报 calendarGone
+///   calGet {eids}                  按 eventIdentifier 找（不受日期范围限制）
+///   calSave {calendar, create:[{key, fields}], update:[{eid, occurrence?, span, fields}]}   回答 created {key: eid}、missing [eid]
+///   calRemove {items:[{eid, occurrence?, span}]}
 ///   test.dump / test.set / test.external   只有 --memory 的假提醒事项认
 public final class Server {
   public static let changedLine = "{\"event\":\"changed\"}"
@@ -100,8 +106,19 @@ public final class Server {
       return .object(["list": l?.json() ?? .null, "icloud": .bool(l != nil)])
     case "fetch":
       try needAccess()
-      let items = try store.fetch(list: try need(o["list"], "list"), rules: false, completed: true)
-      return .object(["items": .array(items.map { $0.json(rules: false) })])
+      let items = try store.fetch(list: try need(o["list"], "list"), rules: true, completed: true)
+      return .object(["items": .array(items.map { $0.json(rules: true) })])
+    case "recent":
+      try needAccess()
+      let since = Int64(o["since"]?.int ?? 0)
+      let titles = Dictionary(uniqueKeysWithValues: try store.lists().map { ($0.id, $0.title) })
+      let items = try store.recent(exclude: try need(o["exclude"], "exclude"), since: since)
+      return .object(["items": .array(items.map { i -> JSONValue in
+        guard case .object(var j) = i.json(rules: true) else { return .null }
+        j["list"] = .opt(i.list)
+        j["listTitle"] = .opt(i.list.flatMap { titles[$0] })
+        return .object(j)
+      })])
     case "read":
       try needAccess()
       let all = try store.lists()
@@ -149,6 +166,41 @@ public final class Server {
       let to = try day(o["to"], "to")
       guard from <= to else { throw StoreError("badRequest", "from 要在 to 前面") }
       return .object(["events": .array(try c.events(from: from, to: to).map { $0.json() })])
+    case "calEnsure":
+      let c = try needCalendar()
+      let cal = try c.ensureCalendar(title: o["title"]?.string ?? "画布今日")
+      return .object(["calendar": cal?.json() ?? .null])
+    case "calItems":
+      let c = try needCalendar()
+      let from = try day(o["from"], "from")
+      let to = try day(o["to"], "to")
+      return .object(["items": .array(try c.calItems(calendar: try need(o["calendar"], "calendar"), from: from, to: to).map { $0.json() })])
+    case "calGet":
+      return .object(["items": .array(try needCalendar().calGet(eids: try strings(o["eids"])).map { $0.json() })])
+    case "calSave":
+      let c = try needCalendar()
+      let cal = try need(o["calendar"], "calendar")
+      var created: [String: JSONValue] = [:]
+      var missing: [JSONValue] = []
+      for x in o["create"]?.array ?? [] {
+        guard let key = x.object?["key"]?.string, let f = x.object?["fields"]?.object else { throw StoreError("badRequest", "create 里要 key 和 fields") }
+        created[key] = .string(try c.calCreate(calendar: cal, fields: f))
+      }
+      for u in o["update"]?.array ?? [] {
+        guard let eid = u.object?["eid"]?.string, let f = u.object?["fields"]?.object else { throw StoreError("badRequest", "update 里要 eid 和 fields") }
+        if try !c.calUpdate(eid: eid, occurrence: u.object?["occurrence"]?.string, span: u.object?["span"]?.string ?? "future", fields: f) { missing.append(.string(eid)) }
+      }
+      try c.calCommit()
+      return .object(["created": .object(created), "missing": .array(missing)])
+    case "calRemove":
+      let c = try needCalendar()
+      var n = 0
+      for x in o["items"]?.array ?? [] {
+        guard let eid = x.object?["eid"]?.string else { throw StoreError("badRequest", "items 里要 eid") }
+        if try c.calRemove(eid: eid, occurrence: x.object?["occurrence"]?.string, span: x.object?["span"]?.string ?? "future") { n += 1 }
+      }
+      try c.calCommit()
+      return .object(["removed": .int(Int64(n))])
     default:
       throw StoreError("unknown", "不认识的命令：\(cmd)")
     }

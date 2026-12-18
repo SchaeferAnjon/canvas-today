@@ -2085,7 +2085,7 @@ export async function runPhoneTurn(o: {
   device: string
   signal: AbortSignal
   onText(delta: string): void
-  onStep(s: { id: string; label: string; code?: string; status: 'run' | 'ok' | 'err' | 'ask'; detail?: string }): void
+  onStep(s: { id: string; label: string; code?: string; status: 'run' | 'ok' | 'err' | 'ask'; detail?: string; path?: string; choices?: AskChoice[] }): void
   confirm: PhoneConfirm
   /** 一起给的图（圈的那一块、贴进来的、公式截图；where 里说了第几张是什么） */
   images?: EngineImage[]
@@ -2113,7 +2113,7 @@ export async function runPhoneTurn(o: {
       subject: `${o.text} · 从${o.device}`,
       emit: (e) => {
         if (e.type !== 'tool') return
-        o.onStep({ id: e.id, label: e.label, ...(e.code ? { code: e.code } : {}), status: e.status, ...(e.detail ? { detail: e.detail } : {}) })
+        o.onStep({ id: e.id, label: e.label, ...(e.code ? { code: e.code } : {}), status: e.status, ...(e.detail ? { detail: e.detail } : {}), ...(e.edit && e.paths?.[0] ? { path: e.paths[0] } : {}), ...(e.choices?.length ? { choices: e.choices } : {}) })
       },
       aiWrote: wrote,
       confirm: o.confirm,

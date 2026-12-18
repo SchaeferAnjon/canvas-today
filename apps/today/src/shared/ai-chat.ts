@@ -9,6 +9,7 @@ import type { AgentMode, TodayMid, TodayStep, TodayTurnCommit } from './ai-agent
 import type { Material } from '@cn/ai-chat/materials'
 import type { Mention } from '@cn/ai-chat/mentions'
 import { addDays, isISODate, type ISODate, minutesOf, normTime, type Prio, weekday } from '@cn/tasks'
+import type { PlanChange } from '@cn/tasks-vault/types'
 
 /** 交给 AI 看的一条待办：id 是这一问里的短编号（t1、t2…），AI 照抄；key、line、raw 是收下时认那一行用的 */
 export interface CtxTask {
@@ -41,20 +42,8 @@ export interface ChatCtx {
   events: CtxEvent[]
 }
 
-/** 改动单里的一条：哪一条（收下时认行用的 key、path、line、raw），原来什么样，改成什么样（只写要改的） */
-export interface PlanChange {
-  key: string
-  title: string
-  path: string
-  line: number
-  raw: string
-  from: { date: ISODate | null; time: string | null; prio: Prio }
-  date?: ISODate
-  /** null：拿掉钟点 */
-  time?: string | null
-  prio?: Prio
-  steps?: string[]
-}
+/** 改动单里的一条：读写核心的 PlanChange（applyPlan 收下时照它写） */
+export type { PlanChange }
 
 /** 软件没收的（AI 说了，但不合规矩）：哪一条、为什么 */
 export interface Dropped {

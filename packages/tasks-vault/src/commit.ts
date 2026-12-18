@@ -46,6 +46,11 @@ export class Committer {
     }
   }
 
+  /** 还有没提交的（库正在同步，推迟了） */
+  pending(): boolean {
+    return this.paths.size > 0
+  }
+
   /** 现在就提交排着的（退出前、测试里） */
   flush(): Promise<unknown> {
     if (this.timer) clearTimeout(this.timer)

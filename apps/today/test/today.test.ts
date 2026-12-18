@@ -109,6 +109,11 @@ describe('清单怎么分组（照原型 listView）', () => {
     expect(groupsOf('done', ts, T).flatMap((x) => x.items.map((i) => i.title))).toContain('今天勾掉')
     expect(doneTodayOf(ts, T).map((x) => x.title)).toEqual(['今天勾掉'])
   })
+  it('同一时间、不同笔记的几条照路径排，排序规则定死英文（中文系统、英文系统一个样，同 iPhone、iPad）', () => {
+    const tie = [task({ title: '收件箱那条', path: '收件箱/待办.md', date: '2026-11-23', time: '15:00' }), task({ title: '写作那条', path: '写作/小论文计划.md', date: '2026-11-23', time: '15:00' })]
+    expect(groupsOf('today', tie, T).find((g) => g.kind === 'tomorrow')!.items.map((i) => i.title)).toEqual(['写作那条', '收件箱那条'])
+    expect(groupsOf('today', [...tie].reverse(), T).find((g) => g.kind === 'tomorrow')!.items.map((i) => i.title)).toEqual(['写作那条', '收件箱那条'])
+  })
   it('刚勾掉的（just）在原处留着：今天那组、四象限、一篇笔记里都还在，一篇里不进「已完成 N 条」', () => {
     const just = ts.find((x) => x.title === '今天勾掉')!
     const keys = new Set([just.key])

@@ -43,12 +43,3 @@ export async function saveShots(root: string, note: string, imgs: readonly Pick<
   }
   return { paths, lines }
 }
-
-/** 第 line 行（从 0 数）下面插几行：换行照那一行（\r\n 的照写 \r\n） */
-export function insertBelow(text: string, line: number, add: readonly string[]): string {
-  if (!add.length) return text
-  const ls = text.split('\n')
-  const cr = ls[line]?.endsWith('\r') ? '\r' : ''
-  ls.splice(line + 1, 0, ...add.map((l) => l + cr))
-  return ls.join('\n')
-}

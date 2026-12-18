@@ -7,14 +7,14 @@
  */
 import { type FSWatcher, watch } from 'node:fs'
 import { mkdir, readdir, readFile, rm, stat } from 'node:fs/promises'
-import { atomicWrite, ChangedOutsideError, type FileStamp, readStamped } from '@cn/atomic'
+import { atomicWrite, ChangedOutsideError, type FileStamp, LockTimeoutError, readStamped } from '@cn/atomic'
 import { basename, dirname, join, relative, resolve, sep } from 'node:path'
 import { isMcRecord, merge3, prop } from '@cn/format'
 import { isInternalPath } from '@cn/git'
-import { type FileTask, type Habit, isHabitPath, isLowest, keyOf, parseHabit, type RingBy, sameTasks, scanTasks } from '@cn/tasks'
-import type { HabitView, NoteView, Snapshot, TaskView } from '../shared/api'
-import { feedsSrcOf } from '../shared/feeds-link'
-import { mcSrcOf } from '../shared/mc'
+import { bodyMask, comparePath, type EventLine, type FileTask, type Habit, isHabitPath, isLowest, keyOf, parseEventLine, parseHabit, type RingBy, sameTasks, scanTasks } from '@cn/tasks'
+import { feedsSrcOf } from './feeds-link'
+import { mcSrcOf } from './mc-link'
+import type { HabitView, NoteView, Snapshot, TaskView } from './types'
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', '.trash', '.obsidian'])
 
@@ -48,7 +48,7 @@ export function decode(bytes: Uint8Array): { text: string; readOnly: boolean } {
 }
 
 export class TaskVault {
-  /** 联动开关 mc-todo 开着没有（index.ts 接到家族的开关上） */
+  /** 联动开关 mc-todo 开着没有（画布今日 index.ts 接到家族的开关上） */
   static mcTodosOn: () => boolean = () => true
 
   readonly root: string
@@ -68,7 +68,7 @@ export class TaskVault {
   onFocusLogs: () => void = () => {}
   /** 软件自己改了文件（交给提交的） */
   onWrote: (paths: string[], message: string) => void = () => {}
-  /** 谁来响：镜像进系统提醒事项了的（main/mirror.ts 记着）由提醒事项响，本机不排通知 */
+  /** 谁来响：镜像进系统提醒事项了的（画布今日 main/mirror.ts 记着）由提醒事项响，本机不排通知 */
   ringByOf: (id: string | null) => RingBy = () => 'app'
 
   constructor(root: string) {
@@ -111,6 +111,16 @@ export class TaskVault {
     this.version++
   }
 
+  /** 不读盘，直接拿现成的全文建索引（画布笔记的 list_tasks：它手上已经有整个库的字） */
+  loadTexts(files: Iterable<{ path: string; text: string; mtimeMs?: number }>): void {
+    this.files.clear()
+    for (const f of files) {
+      if (!f.path.toLowerCase().endsWith('.md') || isInternalPath(f.path)) continue
+      this.files.set(f.path, { path: f.path, mtimeMs: f.mtimeMs ?? 0, text: f.text, readOnly: false, tasks: f.text.includes('[') ? scanTasks(f.text) : [], habit: isHabitPath(f.path) ? parseHabit(f.path, f.text) : null })
+    }
+    this.version++
+  }
+
   /** 读一篇进索引；返回有没有变 */
   private async load(path: string): Promise<boolean> {
     let st
@@ -136,7 +146,7 @@ export class TaskVault {
     const tasks: TaskView[] = []
     const notes: NoteView[] = []
     const habits: HabitView[] = []
-    for (const f of [...this.files.values()].sort((a, b) => a.path.localeCompare(b.path))) {
+    for (const f of [...this.files.values()].sort((a, b) => comparePath(a.path, b.path))) {
       if (f.habit) habits.push({ ...f.habit, readOnly: f.readOnly })
       if (!f.tasks.length) continue
       const dir = f.path.includes('/') ? f.path.slice(0, f.path.lastIndexOf('/')) : ''
@@ -195,6 +205,24 @@ export class TaskVault {
     return { version: this.version, tasks, notes, habits }
   }
 
+  /** 库里的日程行（- 📅 …，@cn/tasks event.ts）：日历里画、和系统日历「画布今日」同步。只读 Git 认的笔记，不读 .canvas-tasks 这种 */
+  events(): { path: string; line: number; raw: string; ev: EventLine; mtimeMs: number; readOnly: boolean }[] {
+    const out: { path: string; line: number; raw: string; ev: EventLine; mtimeMs: number; readOnly: boolean }[] = []
+    for (const f of [...this.files.values()].sort((a, b) => comparePath(a.path, b.path))) {
+      if (!f.text.includes('📅')) continue
+      const lines = f.text.split('\n')
+      // 属性区、代码块里的不算（和扫待办同一套 bodyMask）
+      const ok = bodyMask(lines)
+      for (let i = 0; i < lines.length; i++) {
+        const raw = lines[i]!.replace(/\r$/, '')
+        if (!ok[i] || !raw.includes('📅')) continue
+        const ev = parseEventLine(raw)
+        if (ev) out.push({ path: f.path, line: i, raw, ev, mtimeMs: f.mtimeMs, readOnly: f.readOnly })
+      }
+    }
+    return out
+  }
+
   /** 盘上这一篇现在的字（不在返回 null）；stamp 是读时的样子，写之前拿它比外面改没改过 */
   async current(path: string): Promise<{ text: string; readOnly: boolean; stamp: FileStamp } | null> {
     const r = await readStamped(this.abs(path))
@@ -217,10 +245,10 @@ export class TaskVault {
 
   /**
    * 改几篇：paths 排队（每篇一个队），f 拿到这几篇盘上现在的字，交回改完的（不改的那篇交回原样；null 是删掉 / 本来没有）。
-   * 写完马上更新索引、记撤销、交给提交；返回撤销的编号（什么都没改是 null）
+   * 写完马上更新索引、记撤销、交给提交；返回撤销的编号（什么都没改是 null）和改了哪几篇、前后的字（Agent 的撤销记录要）
    */
-  async change<R>(paths: string[], message: string, f: (now: Map<string, string | null>) => { out: Map<string, string | null>; result: R } | null): Promise<{ undo: string | null; result: R } | null> {
-    const run = async (tries = 0): Promise<{ undo: string | null; result: R } | null> => {
+  async change<R>(paths: string[], message: string, f: (now: Map<string, string | null>) => { out: Map<string, string | null>; result: R } | null): Promise<{ undo: string | null; result: R; changes: Change[] } | null> {
+    const run = async (tries = 0): Promise<{ undo: string | null; result: R; changes: Change[] } | null> => {
       const now = new Map<string, string | null>()
       const stamps = new Map<string, FileStamp | null>()
       for (const p of paths) {
@@ -243,11 +271,15 @@ export class TaskVault {
         } catch (e) {
           // 读完以后外面（画布笔记、同步盘、Git）又改了这一篇：一篇都还没写时重读、照新的字重做一遍；
           // 写了几篇以后才撞上的不重做（前面几篇已经改了，重做会改两遍），报错
-          if (e instanceof ChangedOutsideError && i === 0 && tries < 5) return run(tries + 1)
+          // 隔一小会儿（随机、越往后越长）再重做：两个程序同时连着写时不再步调一致地一起撞（task-d0gjb）
+          if ((e instanceof ChangedOutsideError || e instanceof LockTimeoutError) && i === 0 && tries < 5) {
+            await new Promise((r) => setTimeout(r, Math.random() * 10 * (tries + 1)))
+            return run(tries + 1)
+          }
           throw e
         }
       }
-      if (!changes.length) return { undo: null, result: r.result }
+      if (!changes.length) return { undo: null, result: r.result, changes }
       const id = `u${++this.undoSeq}`
       this.undos.set(id, { changes, message })
       if (this.undos.size > 100) this.undos.delete(this.undos.keys().next().value!)
@@ -255,7 +287,7 @@ export class TaskVault {
         changes.map((c) => c.path),
         message,
       )
-      return { undo: id, result: r.result }
+      return { undo: id, result: r.result, changes }
     }
     // 几篇一起改时排在每一篇的队尾（按名字排好，不会互相等死）
     const keys = [...new Set(paths)].sort()
@@ -291,10 +323,21 @@ export class TaskVault {
   async undo(id: string): Promise<'ok' | 'changed' | 'gone'> {
     const u = this.undos.get(id)
     if (!u) return 'gone'
-    const paths = u.changes.map((c) => c.path)
-    const r = await this.change(paths, `撤销：${u.message}`, (now) => {
+    const r = await this.revert(u.changes, `撤销：${u.message}`)
+    if (r !== 'ok') return r
+    this.undos.delete(id)
+    return 'ok'
+  }
+
+  /**
+   * 退回一次改动（这里的撤销、Agent 的撤销记录 agent/undo-log.ts 都走它）：盘上还是改完的样子就换回去；
+   * 后来又改过的照三方合并退回这一处；合不了、文件没了是 changed，什么都不写。是一次新的改动（新的提交），不改历史
+   */
+  async revert(changes: readonly Change[], message: string): Promise<'ok' | 'changed'> {
+    const paths = changes.map((c) => c.path)
+    const r = await this.change(paths, message, (now) => {
       const out = new Map<string, string | null>()
-      for (const c of u.changes) {
+      for (const c of changes) {
         const cur = now.get(c.path) ?? null
         if (cur === c.after) out.set(c.path, c.before)
         else if (cur === null || c.after === null || c.before === null) return null
@@ -306,9 +349,12 @@ export class TaskVault {
       }
       return { out, result: true }
     })
-    if (!r) return 'changed'
-    this.undos.delete(id)
-    return 'ok'
+    return r ? 'ok' : 'changed'
+  }
+
+  /** 索引里每篇的字（Agent 找日程行、按编号找行用；只读，不要改） */
+  texts(): { path: string; text: string; readOnly: boolean }[] {
+    return [...this.files.values()].map((f) => ({ path: f.path, text: f.text, readOnly: f.readOnly }))
   }
 
   watch(): void {

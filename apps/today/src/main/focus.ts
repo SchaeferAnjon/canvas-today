@@ -8,7 +8,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { appendFocus, FOCUS_MINUTES, type FocusRecord, focusOn, focusPath, parseFocus } from '@cn/tasks'
 import type { FocusInfo, FocusTask } from '../shared/api'
 import { isoOf, localStamp } from '../shared/when'
-import type { TaskVault } from './vault'
+import type { TaskVault } from '@cn/tasks-vault'
 
 export interface FocusDeps {
   vault: () => TaskVault | null

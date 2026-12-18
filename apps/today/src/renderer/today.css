@@ -1494,6 +1494,20 @@ select.sel {
 .hint.calhint {
   padding-left: 8px;
 }
+/* 「提醒事项中有 N 条未收入」（task-4wcw1）：系统提醒事项那一行下面一行字链接，和日历行同一个左边 */
+.link.calunc {
+  display: block;
+  margin: 2px 0 0 8px;
+  font-size: 12px;
+}
+/* 最近删除的一行（task-4wcw1）：照任务行，前面一个淡图标（待办圈、日程日历）代替勾选框，「恢复」在最右 */
+.row.trow .tic {
+  flex: none;
+  width: 16px;
+  display: grid;
+  place-items: center;
+  color: var(--t3);
+}
 /* 分段（设置里的外观、语言） */
 .seg {
   display: inline-flex;
@@ -2391,6 +2405,16 @@ select.sel {
   color: var(--t3);
   white-space: nowrap;
 }
+/* 导入新的提醒事项：列表名前面那个列表自己颜色的圆点（同日历左栏「系统提醒事项」那一颗，8 px） */
+.impcheck .impdot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 999px;
+  background: var(--c);
+  vertical-align: 0;
+}
 .impw .impnote {
   margin: 6px 0 10px;
   font-size: 12px;
@@ -2477,6 +2501,66 @@ select.sel {
   margin: 8px 0 0;
   font-size: 13px;
   color: var(--t2);
+}
+
+/* AI Agent 先问用户（agent-ask.tsx，task-4wcw1，原型 img/ask.jpg）：照上面的确认框；中间一块浅底列出每一条（左标题、右笔记和日子），
+   两颗按钮圆角 8（原型），「拒绝」浅底无边，「允许删除」红底白字 */
+.agask-list {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: var(--fill);
+  max-height: 260px;
+  overflow-y: auto;
+}
+.agask-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 0;
+  font-size: 13px;
+}
+.agask-list li.sub .agask-t {
+  padding-left: 14px;
+}
+.agask-t {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.agask-w {
+  flex: none;
+  max-width: 60%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--t2);
+}
+/* 照 img/ask.jpg 量的：标题离顶 21、说明紧贴标题（3）、列表到按钮 12 */
+.askw.agask {
+  padding-top: 21px;
+}
+.askw.agask p {
+  margin-top: 3px;
+}
+.agask .impfoot {
+  margin-top: 12px;
+}
+.agask .impfoot .btn {
+  border-radius: 8px;
+  padding: 0 14px;
+}
+.agask .impfoot .btn:not(.pri) {
+  border-color: transparent;
+  background: var(--fill);
+}
+.agask .impfoot .btn.pri.danger {
+  background: var(--red, #dc3545);
+  color: #fff;
 }
 
 /* 日历和提醒事项的设置引导（cal-guide.tsx）：一张小卡，照上面的确认框（--pop、圆角 12），宽 520；四步一步一行，编号圈 + 字 + 右边一颗小按钮 */

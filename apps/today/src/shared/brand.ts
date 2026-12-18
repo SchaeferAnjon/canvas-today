@@ -12,8 +12,8 @@ export const BRAND = {
   notesScheme: 'canvas-notes',
 } as const
 
-/** 快速加的、没写在哪篇笔记里的任务都进这一篇（2026-11-22 推荐选法 1，用户还没回，先照推荐） */
-export const INBOX_NOTE = '收件箱/待办.md'
+/** 快速加的、没写在哪篇笔记里的任务都进这一篇（2026-11-22 推荐选法 1）；定义在读写核心，命令 canvas-today 也写这一篇 */
+export { INBOX_NOTE } from '@cn/tasks-vault/notes'
 
 /** canvas-today://task/<🆔>：在画布今日里打开那一条（画布笔记、提醒事项里的链接都用它） */
 export const taskUrl = (id: string) => `${BRAND.scheme}://task/${encodeURIComponent(id)}`
